@@ -59,3 +59,7 @@ Si vous avez besoin de projet mais en tant que package python a utiliser sans fa
 ```bash
 pip install OBS_ENCODER_STATE_HI_model @ git+ssh://git@gitlab.sofa.snm.snecma:s623977/obs_encoder_state_hi_model.git
 ```
+
+
+
+## Model Training
