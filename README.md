@@ -1,3 +1,34 @@
+## Information préliminaires
+
+### Structure du projet
+OBS_ENCODER_STATE_HI_MODEL/
+├── .git/
+├── .gitignore
+├── README.md
+├── requirements.txt
+├── setup.py
+├── scripts/
+│   ├── train.py        (empty)
+│   └── eval.py         (empty)
+└── src/
+    └── hi_extrapolation_model/
+        ├── __init__.py
+        ├── losses/
+        │   ├── __init__.py
+        │   └── base.py
+        ├── models/
+        │   ├── __init__.py
+        │   ├── backbones.py
+        │   ├── base.py
+        │   ├── encoders.py
+        │   └── heads.py
+        ├── trainers/
+        │   └── __init__.py
+        ├── utils/
+        │   ├── __init__.py
+        │   └── helpers.py
+
+
 
 ## Installation
 
