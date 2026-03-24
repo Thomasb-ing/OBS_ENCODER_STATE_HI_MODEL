@@ -1,64 +1,43 @@
-# EX-ENGINEDATALOADER
-
-
-
-
-
+# ENGINEDATALOADER FOR BATCHING
 
 import torch
 import pandas as pd
 from typing import Dict, List, Tuple
-from .base import BaseTimeSeriesDataset
 
 
-class EngineDataset(BaseTimeSeriesDataset):
-    """
-    Dataset générique pour trajectoires moteur (multivariées longues)
-    """
+class EngineDataset(torch.utils.data.Dataset):
+    def __init__(self, fleet_dict, predict_features, drop_features):
+        self.engine_ids = list(fleet_dict.keys())
+        self.predict_features = predict_features
+        self.drop_features = drop_features
+        self.data = {}
 
-    def __init__(
-        self,
-        fleet_trajectories: Dict[str, pd.DataFrame],
-        target_features: List[str],
-        drop_features: List[str],
-        min_length: int = 50,
-        max_length: int | None = None,
-    ):
-        self.fleet = self._clean_fleet(fleet_trajectories, min_length, max_length)
-        self.target_features = target_features    #y
-        self.drop_features = drop_features        # engine feature (qui ne faut pas mettre dans le contexte de vol)
-        self.engine_ids = list(self.fleet.keys()) # list des noms des moteurs
+        for engine_id, df in fleet_dict.items():
+            df = df.sort_index().copy()
 
-    def _clean_fleet(self, fleet, min_length, max_length):
-        clean = {}
-        for k, df in fleet.items():
-            df = df.dropna()
-            if len(df) < min_length:
-                continue
-            if max_length is not None and len(df) > max_length:
-                df = df.iloc[:max_length]
-            clean[k] = df
-        return clean
+            x_full = df.to_numpy(dtype="float32")
+            y = df[predict_features].to_numpy(dtype="float32")
+            x_obs = df.drop(columns=drop_features + predict_features).to_numpy(dtype="float32")
+
+            self.data[engine_id] = {
+                "x_full": x_full,
+                "x_obs": x_obs,
+                "y": y,
+                "length": len(df),
+            }
+
 
     def __len__(self):
         return len(self.engine_ids)
 
-    def __getitem__(self, idx: int):
+    def __getitem__(self, idx):
         engine_id = self.engine_ids[idx]
-        df = self.fleet[engine_id]
-
-        y = torch.tensor(df[self.target_features].values, dtype=torch.float32)
-        u = torch.tensor(
-            df.drop(self.drop_features + self.target_features, axis=1).values,
-            dtype=torch.float32,
-        )
-        x = torch.tensor(df.values, dtype=torch.float32)
-
+        item = self.data[engine_id]
         return {
-        
-            "inputs": x,
-            "context": u,           # (T, D)
-            "targets": y,          # (T, D_y)
-            "length": x.shape[0],  # utile pour pack_padded_sequence
             "engine_id": engine_id,
+            "x_full": torch.from_numpy(item["x_full"]), # ALL trajectory values
+            "x_obs": torch.from_numpy(item["x_obs"]),   # context values
+            "y": torch.from_numpy(item["y"]),           # prediction values
+            "length": item["length"],
         }
+
