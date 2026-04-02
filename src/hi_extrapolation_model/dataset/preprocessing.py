@@ -39,7 +39,7 @@ def preprocess_single_engine_dataframe(df, cfg):
     return df
 
 
-def convert_engine_df_to_arrays(df, cfg):
+def select_and_convert_engine_df_to_arrays(df, cfg):
     features_cfg = cfg["features"]
 
     full_features = features_cfg["all_features"]
