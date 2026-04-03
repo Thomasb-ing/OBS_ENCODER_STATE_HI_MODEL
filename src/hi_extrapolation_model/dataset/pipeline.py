@@ -4,24 +4,46 @@
 
 
 def preprocess_fleet_frames(fleet_dict, cfg):
-    from .preprocessing import preprocess_single_engine_dataframe,convert_engine_df_to_arrays
+    from .preprocessing import preprocess_single_engine_dataframe,select_and_convert_engine_df_to_arrays
+    from .segmentation import split_engine_dataframe_by_contiguous_tail
     processed = {}
+    segmentation_metadata = []
     min_length = cfg["preprocessing"].get("min_length", 0)
     max_length = cfg["preprocessing"].get("max_length", float("inf"))
+    do_split_tail = cfg["preprocessing"].get("split_by_contiguous_tail", False)
+
     for engine_id, df in fleet_dict.items():
         df_processed = preprocess_single_engine_dataframe(df, cfg) # sort+ dropna + selection des colonnes (a la fois celle du training + celles du preprocessing)
-        if len(df_processed) < min_length:
-            print(f"Engine {engine_id} skipped due to insufficient data length ({len(df_processed)} < {min_length})")
-            continue
-        if len(df_processed) > max_length:
-            print(f"Engine {engine_id} skipped due to excessive data length ({len(df_processed)} > {max_length})")
-            continue
-        processed[engine_id] = df_processed
         
-    # découpage par variable catégorielle (comme pour la tail pour séparer par date de dépose moteur)
-    
-    for engine_id, df in fleet_dict.items():
+        if do_split_tail:
+            segments_dict, metadata_rows = split_engine_dataframe_by_contiguous_tail(
+                engine_id=engine_id,
+                df=df_processed,
+                cfg=cfg,
+            )
+        else:
+            segments_dict = {engine_id: df_processed}
+            metadata_rows = []
         
+        
+
+        # filtrage longueur sur chaque segment
+        for segment_id, df_segment in segments_dict.items():
+            seq_len = len(df_segment)
+
+            if seq_len < min_length:
+                print(f"Engine {segment_id} skipped ({seq_len} < {min_length})")
+                continue
+
+            if seq_len > max_length:
+                print(f"Engine {segment_id} skipped ({seq_len} > {max_length})")
+                continue
+
+            processed[segment_id] = df_segment
+
+        segmentation_metadata.extend(metadata_rows)
+        
+
     
     
     # decoupage en train/valid/test à faire ici

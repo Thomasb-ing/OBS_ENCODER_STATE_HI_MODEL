@@ -35,7 +35,7 @@ def preprocess_single_engine_dataframe(df, cfg):
     # d'abord on trie les données
     df = sort_engine_dataframe(df, sort_by=cfg['preprocessing'].get('sort_by'))
     #ensuite on garde que les colonnes d'intérêt
-    df = clean_df_columns(df, cfg['features']['all_features'])
+    df = clean_df_columns(df, cfg['features']['all_features'] + cfg['preprocessing']['features']) # on garde aussi les features de preprocessing pour la suite (comme la date de dépose du moteur ou la date de début du vol pour faire des découpages par exemple)
     return df
 
 
