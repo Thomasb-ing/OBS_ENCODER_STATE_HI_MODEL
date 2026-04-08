@@ -54,25 +54,26 @@ def preprocess_fleet_frames(fleet_dict, cfg):
     if cfg['normalization']['apply']:
         from .normalization import FleetStandardizer
         normalizer = FleetStandardizer()
-        normalizer.fit(fleet_train_df, columns=cfg['features']['all_features'])
-        fleet_train_df = normalizer.transform_fleet(fleet_train_df)
-        fleet_valid_df = normalizer.transform_fleet(fleet_valid_df)
+        normalizer.fit(fleet_train, columns=cfg['features']['all_features'])
+        fleet_train_norm = normalizer.transform_fleet(fleet_train)
+        fleet_valid_norm = normalizer.transform_fleet(fleet_valid)
+        fleet_test_norm = normalizer.transform_fleet(fleet_test)
     
     
     
     # enfin on récuoer les colonnes utile que pour la suite et on convertit en arrays pour le modèle
     fleet_train,fleet_valid,fleet_test={},{},{}
-    for engine_id, df in fleet_train_df.items():
+    for engine_id, df in fleet_train_norm.items():
         fleet_train[engine_id] = select_and_convert_engine_df_to_arrays(df, cfg)
 
     del fleet_train_df
 
-    for engine_id, df in fleet_valid_df.items():
+    for engine_id, df in fleet_valid_norm.items():
         fleet_valid[engine_id] = select_and_convert_engine_df_to_arrays(df, cfg)
     
     del fleet_valid_df
 
-    for engine_id, df in fleet_test_df.items():
+    for engine_id, df in fleet_test_norm.items():
         fleet_test[engine_id] = select_and_convert_engine_df_to_arrays(df, cfg)
     del fleet_test_df
 

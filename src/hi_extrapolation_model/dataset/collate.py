@@ -3,25 +3,26 @@
 import torch
 from torch.nn.utils.rnn import pad_sequence
 
+
 def engine_collate_fn(batch):
-    x_full = [b["x_full"] for b in batch]
-    x_obs = [b["x_obs"] for b in batch]
-    y = [b["y"] for b in batch]
-    lengths = torch.tensor([b["length"] for b in batch], dtype=torch.long)
-    engine_ids = [b["engine_id"] for b in batch]
+    engine_ids = [item["engine_id"] for item in batch]
+    x_full_list = [item["x_full"] for item in batch]
+    x_context_list = [item["x_context"] for item in batch]
+    y_list = [item["y"] for item in batch]
+    lengths = torch.tensor([item["length"] for item in batch], dtype=torch.long)
 
-    x_full_pad = pad_sequence(x_full, batch_first=True, padding_value=0.0)
-    x_obs_pad = pad_sequence(x_obs, batch_first=True, padding_value=0.0)
-    y_pad = pad_sequence(y, batch_first=True, padding_value=0.0)
+    x_full = pad_sequence(x_full_list, batch_first=True, padding_value=0.0)
+    x_context = pad_sequence(x_context_list, batch_first=True, padding_value=0.0)
+    y = pad_sequence(y_list, batch_first=True, padding_value=0.0)
 
-    max_len = x_full_pad.shape[1]
+    max_len = x_full.shape[1]
     mask = torch.arange(max_len).unsqueeze(0) < lengths.unsqueeze(1)
 
     return {
-        "x_full": x_full_pad,
-        "x_obs": x_obs_pad,
-        "y": y_pad,
+        "engine_ids": engine_ids,
+        "x_full": x_full,
+        "x_context": x_context,
+        "y": y,
         "lengths": lengths,
         "mask": mask,
-        "engine_ids": engine_ids,
     }
