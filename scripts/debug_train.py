@@ -1,0 +1,87 @@
+#%%
+import torch
+
+from hi_extrapolation_model.dataset.pipeline import preprocess_fleet_frames
+from hi_extrapolation_model.dataset.engine_dataset import EngineDataset
+from hi_extrapolation_model.dataset.collate import engine_collate_fn
+# from hi_extrapolation_model.models.my_model import MyModel
+# from hi_extrapolation_model.trainers.trainer import Trainer
+# from hi_extrapolation_model.trainers.metrics import accuracy
+
+from torch.utils.data import DataLoader
+import yaml
+import pickle
+#%%
+# 1. Charger les données brutes
+PATH_CONFIG=r"C:\SafApp\WORK\OBS_ENCODER_STATE_HI_model\configs\runs\run_leap1a_sv_lstm.yaml"
+with open(PATH_CONFIG, "r", encoding="utf-8") as f:
+    cfg = yaml.safe_load(f)# ta config yaml déjà chargée
+
+print(cfg)
+#%%
+fleet_dict = pickle.load(open(cfg["fleet_no_process"]["fleet"],'rb'))  # ton dict brut {ESN: pd.DataFrame}
+n = len(fleet_dict) // 100
+fleet_dict = dict(list(fleet_dict.items())[:n])
+
+#%%
+# 2. Préparer les données
+fleet_train, fleet_valid, fleet_test = preprocess_fleet_frames(fleet_dict, cfg)
+
+#%%
+# 3. Construire les datasets
+train_dataset = EngineDataset(fleet_train)
+valid_dataset = EngineDataset(fleet_valid)
+test_dataset = EngineDataset(fleet_test)
+#%%
+# 4. Construire les dataloaders
+train_loader = DataLoader(
+    train_dataset,
+    batch_size=cfg["training"]["batch_size"],
+    shuffle=True,
+    collate_fn=engine_collate_fn,
+)
+
+valid_loader = DataLoader(
+    valid_dataset,
+    batch_size=cfg["training"]["batch_size"],
+    shuffle=False,
+    collate_fn=engine_collate_fn,
+)
+
+test_loader = DataLoader(
+    test_dataset,
+    batch_size=cfg["training"]["batch_size"],
+    shuffle=False,
+    collate_fn=engine_collate_fn,
+)
+
+# 5. Construire le modèle
+model = MyModel(cfg)
+
+# 6. Optimizer / loss / device
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+model.to(device)
+
+optimizer = torch.optim.Adam(model.parameters(), lr=cfg["training"]["lr"])
+loss_fn = torch.nn.MSELoss()
+
+# 7. Construire le trainer
+trainer = Trainer(
+    model=model,
+    optimizer=optimizer,
+    loss_fn=loss_fn,
+    metric_fn=accuracy,
+    device=device,
+)
+
+# 8. Lancer l'entraînement
+trainer.fit(
+    train_loader=train_loader,
+    valid_loader=valid_loader,
+    epochs=cfg["training"]["epochs"],
+)
+
+# 9. Évaluer sur test
+test_metrics = trainer.evaluate(test_loader=test_loader)
+
+print(test_metrics)

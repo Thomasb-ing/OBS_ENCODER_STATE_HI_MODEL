@@ -47,3 +47,29 @@ class FleetStandardizer:
             engine_id: self.transform_engine_dataframe(df)
             for engine_id, df in fleet_dict.items()
         }
+        
+    def save(self, path):
+        path = Path(path)
+        payload = {
+            "columns": self.columns,
+            "mean_": self.mean_,
+            "std_": self.std_,
+            "is_fitted": self.is_fitted,
+        }
+
+        with open(path, "wb") as f:
+            pickle.dump(payload, f)
+
+    @classmethod
+    def load(cls, path):
+        path = Path(path)
+
+        with open(path, "rb") as f:
+            payload = pickle.load(f)
+
+        obj = cls()
+        obj.columns = payload["columns"]
+        obj.mean_ = payload["mean_"]
+        obj.std_ = payload["std_"]
+        obj.is_fitted = payload["is_fitted"]
+        return obj

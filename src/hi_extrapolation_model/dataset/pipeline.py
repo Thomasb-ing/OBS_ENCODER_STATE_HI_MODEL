@@ -47,8 +47,10 @@ def preprocess_fleet_frames(fleet_dict, cfg):
     
     
     # decoupage en train/valid/test à faire ici
-    from .splits import manage_split
-    fleet_train, fleet_valid, fleet_test = manage_split(processed, cfg)
+    if cfg['data_split']:   
+        from .splits import manage_split
+        fleet_train, fleet_valid, fleet_test = manage_split(processed, cfg)
+        
 
     # ensuite on peut faire la normalisation si demandé dans la config
     if cfg['normalization']['apply']:
@@ -58,7 +60,9 @@ def preprocess_fleet_frames(fleet_dict, cfg):
         fleet_train_norm = normalizer.transform_fleet(fleet_train)
         fleet_valid_norm = normalizer.transform_fleet(fleet_valid)
         fleet_test_norm = normalizer.transform_fleet(fleet_test)
-    
+        normalizer.save(cfg['normalization']['PATH_norm'])
+        print('Normalization Done for columns :\n',cfg['features']['all_features'],'\n')
+        print('Save Path : ',cfg['normalization']['PATH_norm'],'\n')
     
     
     # enfin on récuoer les colonnes utile que pour la suite et on convertit en arrays pour le modèle
@@ -66,15 +70,15 @@ def preprocess_fleet_frames(fleet_dict, cfg):
     for engine_id, df in fleet_train_norm.items():
         fleet_train[engine_id] = select_and_convert_engine_df_to_arrays(df, cfg)
 
-    del fleet_train_df
+    del fleet_train_norm
 
     for engine_id, df in fleet_valid_norm.items():
         fleet_valid[engine_id] = select_and_convert_engine_df_to_arrays(df, cfg)
     
-    del fleet_valid_df
+    del fleet_valid_norm
 
     for engine_id, df in fleet_test_norm.items():
         fleet_test[engine_id] = select_and_convert_engine_df_to_arrays(df, cfg)
-    del fleet_test_df
+    del fleet_test_norm
 
     return fleet_train, fleet_valid, fleet_test

@@ -23,6 +23,7 @@ setup(
         "joblib>=1.4",
         "tqdm>=4.66",
         "tensorboard>=2.18",
+        "pyyaml",
     ],
     extras_require={
         "torch": [
@@ -36,6 +37,7 @@ setup(
             "pytest-cov>=5.0",
             "black>=24.0",
             "ruff>=0.6",
+            "ipykernel",
         ],
     },
     include_package_data=True,

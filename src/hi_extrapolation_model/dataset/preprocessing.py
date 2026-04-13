@@ -36,6 +36,13 @@ def preprocess_single_engine_dataframe(df, cfg):
     df = sort_engine_dataframe(df, sort_by=cfg['preprocessing'].get('sort_by'))
     #ensuite on garde que les colonnes d'intérêt
     df = clean_df_columns(df, cfg['features']['all_features'] + cfg['preprocessing']['features']) # on garde aussi les features de preprocessing pour la suite (comme la date de dépose du moteur ou la date de début du vol pour faire des découpages par exemple)
+    # on transforme les colonnes en float64
+    limit = np.finfo(np.float32).max
+
+    for col in cfg['features']['all_features']:
+        s = pd.to_numeric(df[col], errors="coerce")
+        s = s.clip(-limit, limit)
+        df[col] = s.astype(cfg['preprocessing']['type_col_all_feature'])
     return df
 
 

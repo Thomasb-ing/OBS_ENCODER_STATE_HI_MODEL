@@ -62,6 +62,7 @@ def splitting_by_id_length(id_lenght, train_size, valid_size, test_size, list_id
     import random
     list_id_train, list_id_valid, list_id_test = [], [], list_id_test_init.copy()
     while len(list(id_lenght.keys())) > 0:
+        print(len(list(id_lenght.keys())))
         # check qui a le plus de ligne restante à assigner
 
         if train_size >= valid_size and train_size >= test_size:
@@ -109,22 +110,37 @@ def manage_split(data_fleet,cfg):
     if not abs(train_ratio + valid_ratio + test_ratio - 1.0) < 1e-6:
         raise ValueError("Splitting routing Error: Ratios of splitting train/valid/test must sum to 1.0")
     
-    # on récupère les moteurs qui doivent forcément être dans le test (si y en a)
-    engine_must_be_in_test = cfg['data_split'].get('engine_must_be_in_test', False)
-    path_esn_must_be_in_test = cfg['data_split'].get('path_ESN_must_be_in_test', None)
-
-    if engine_must_be_in_test and path_esn_must_be_in_test is not None:
-        esn_must_be_in_test = read_esn_from_txt(path_esn_must_be_in_test)
-        engine_ids_must_be_in_test = find_all_id_from_esn(list(data_fleet.keys()), esn_must_be_in_test)
-
-
-    id_lenght=get_id_length_from_fleet(data_fleet)
-    train_size, valid_size, test_size = get_size_from_id_length(id_lenght, cfg)
     
-    list_id_test_init = init_splitting_by_test_obligation(id_lenght, test_size, engine_ids_must_be_in_test) if engine_must_be_in_test else []
-    
-    list_id_train, list_id_valid, list_id_test = splitting_by_id_length(id_lenght, train_size, valid_size, test_size, list_id_test_init)
-    
+    if cfg['data_split']['who']=='basic':
+        keys = list(data_fleet.keys())
+        random.shuffle(keys)
+
+        n = len(keys)
+        n_train = int(0.70 * n)
+        n_val = int(0.15 * n)
+
+        list_id_train = keys[:n_train]
+        list_id_valid = keys[n_train:n_train + n_val]
+        list_id_test = keys[n_train + n_val:]
+
+    else:
+        # on récupère les moteurs qui doivent forcément être dans le test (si y en a)
+        engine_must_be_in_test = cfg['data_split'].get('engine_must_be_in_test', False)
+        path_esn_must_be_in_test = cfg['data_split'].get('path_ESN_must_be_in_test', None)
+
+        if engine_must_be_in_test and path_esn_must_be_in_test is not None:
+            esn_must_be_in_test = read_esn_from_txt(path_esn_must_be_in_test)
+            engine_ids_must_be_in_test = find_all_id_from_esn(list(data_fleet.keys()), esn_must_be_in_test)
+
+
+        id_lenght=get_id_length_from_fleet(data_fleet)
+        train_size, valid_size, test_size = get_size_from_id_length(id_lenght, cfg)
+        print('titi')
+        list_id_test_init = init_splitting_by_test_obligation(id_lenght, test_size, engine_ids_must_be_in_test) if engine_must_be_in_test else []
+        
+        print('toto')
+        list_id_train, list_id_valid, list_id_test = splitting_by_id_length(id_lenght, train_size, valid_size, test_size, list_id_test_init)
+        
     fleet_train = get_fleet_from_id_list(data_fleet, list_id_train)
     fleet_valid = get_fleet_from_id_list(data_fleet, list_id_valid)
     fleet_test = get_fleet_from_id_list(data_fleet, list_id_test)
