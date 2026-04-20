@@ -8,7 +8,7 @@ def preprocess_fleet_frames(fleet_dict, cfg):
     from .segmentation import split_engine_dataframe_by_contiguous_tail
     processed = {}
     segmentation_metadata = []
-    min_length = cfg["preprocessing"].get("min_length", 0)
+    min_length = cfg["preprocessing"].get("min_length", 1)
     max_length = cfg["preprocessing"].get("max_length", float("inf"))
     do_split_tail = cfg["preprocessing"].get("split_by_contiguous_tail", False)
 
@@ -34,15 +34,14 @@ def preprocess_fleet_frames(fleet_dict, cfg):
             if seq_len < min_length:
                 print(f"Engine {segment_id} skipped ({seq_len} < {min_length})")
                 continue
-
             if seq_len > max_length:
                 print(f"Engine {segment_id} skipped ({seq_len} > {max_length})")
                 continue
-
-            processed[segment_id] = df_segment
+            else:
+                processed[segment_id] = df_segment
+                
 
         segmentation_metadata.extend(metadata_rows)
-        
 
     
     

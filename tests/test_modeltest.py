@@ -1,0 +1,76 @@
+import yaml
+import torch
+
+from hi_extrapolation_model.models.factories import build_model
+from hi_extrapolation_model.models.encoders.identity import IdentityEncoder
+from hi_extrapolation_model.models.backbones.gru import GRUBackbone
+from hi_extrapolation_model.models.heads.mlp import MLPRegressor
+
+
+CONFIG_PATH = r"C:\SafApp\WORK\OBS_ENCODER_STATE_HI_model\tests\fixtures\config_model_test.yaml"
+
+
+def _load_cfg():
+    with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def _build_test_batch(batch_size=2, seq_len=20):
+    return {
+        "x_full": torch.randn(batch_size, seq_len, 25),
+        "x_context": torch.randn(batch_size, seq_len, 18),
+        "lengths": torch.tensor([20, 13], dtype=torch.long),
+        "mask": torch.tensor(
+            [
+                [True] * 20,
+                [True] * 13 + [False] * 7,
+            ],
+            dtype=torch.bool,
+        ),
+    }
+
+
+def test_model_construction():
+    cfg = _load_cfg()
+    model = build_model(cfg).to("cpu")
+
+    assert isinstance(model.encoder, IdentityEncoder)
+    assert isinstance(model.backbone, GRUBackbone)
+    assert isinstance(model.head, MLPRegressor)
+
+    assert model.full_input_key == "x_full"
+    assert model.context_input_key == "x_context"
+
+
+def test_model_component_dimensions():
+    cfg = _load_cfg()
+    model = build_model(cfg).to("cpu")
+
+    # Backbone
+    assert model.backbone.gru.input_size == 25
+    assert model.backbone.gru.hidden_size == 128
+    assert model.backbone.gru.num_layers == 2
+    assert model.backbone.output_dim == 128
+
+    # Head
+    linear_layers = [m for m in model.head.net if isinstance(m, torch.nn.Linear)]
+    assert linear_layers[0].in_features == 146
+    assert linear_layers[0].out_features == 64
+    assert linear_layers[1].in_features == 64
+    assert linear_layers[1].out_features == 4
+
+
+def test_model_forward_output_shapes():
+    cfg = _load_cfg()
+    model = build_model(cfg).to("cpu")
+
+    batch = _build_test_batch()
+    out = model(batch)
+
+    assert "preds" in out
+    assert "backbone_out" in out
+    assert "fused" in out
+
+    assert out["backbone_out"].shape == (2, 20, 128)
+    assert out["fused"].shape == (2, 20, 146)
+    assert out["preds"].shape == (2, 20, 4)

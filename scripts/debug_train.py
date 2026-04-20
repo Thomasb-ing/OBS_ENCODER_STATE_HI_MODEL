@@ -55,8 +55,45 @@ test_loader = DataLoader(
     collate_fn=engine_collate_fn,
 )
 
+
+#%%
+
+batch = next(iter(train_loader))
+
+print(batch.keys())
+print("engine_ids :", batch["engine_ids"])
+print("x_full shape :", batch["x_full"].shape)
+print("x_context shape :", batch["x_context"].shape)
+print("y shape :", batch["y"].shape)
+print("lengths shape :", batch["lengths"].shape)
+print("mask shape :", batch["mask"].shape)
+
+print("lengths :", batch["lengths"])
+print("mask dtype :", batch["mask"].dtype)
+print("x_full dtype :", batch["x_full"].dtype)
+print("x_context dtype :", batch["x_context"].dtype)
+print("y dtype :", batch["y"].dtype)
+#%%
 # 5. Construire le modèle
-model = MyModel(cfg)
+from hi_extrapolation_model.models.factories import build_model
+
+device ='cpu'
+
+model = build_model(cfg).to(device)
+
+
+batch = next(iter(train_loader))
+batch = {k: v.to(device) if hasattr(v, "to") else v for k, v in batch.items()}
+
+model = build_model(cfg).to(device)
+out = model(batch)
+
+loss = model.masked_mse_loss(
+    preds=out["preds"],
+    targets=batch["y"],
+    mask=batch["mask"],
+)
+#%%
 
 # 6. Optimizer / loss / device
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

@@ -43,7 +43,7 @@ def preprocess_single_engine_dataframe(df, cfg):
         s = pd.to_numeric(df[col], errors="coerce")
         s = s.clip(-limit, limit)
         df[col] = s.astype(cfg['preprocessing']['type_col_all_feature'])
-    return df
+    return df.dropna()
 
 
 def select_and_convert_engine_df_to_arrays(df, cfg):
