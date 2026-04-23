@@ -1,0 +1,123 @@
+from dataclasses import dataclass
+from .loops import train_one_epoch,train_one_epoch_debug_time, evaluate_one_epoch
+from .utils import save_checkpoint
+
+@dataclass
+class TrainerConfig:
+    epochs: int
+    device: str = "cuda"
+    grad_clip_norm: float | None = None
+    log_every: int = 10
+    validate_every: int = 1
+    save_best_only: bool = True
+    monitor: str = "val_loss"
+    monitor_mode: str = "min"
+
+
+class Trainer:
+    def __init__(
+        self,
+        model,
+        optimizer,
+        loss_fn,
+        metric_fns=None,
+        scheduler=None,
+        writer=None,
+        checkpoint_dir=None,
+        config: TrainerConfig | None = None,
+    ):
+        self.model = model
+        self.optimizer = optimizer
+        self.loss_fn = loss_fn
+        self.metric_fns = metric_fns or {}
+        self.scheduler = scheduler
+        self.writer = writer
+        self.checkpoint_dir = checkpoint_dir
+        self.config = config or TrainerConfig(epochs=1)
+
+        self.device = self.config.device
+        self.model.to(self.device)
+
+        self.best_score = None
+        self.history = {
+            "train_loss": [],
+            "val_loss": [],
+        }
+
+    def fit(self, train_loader, val_loader=None):
+        for epoch in range(1, self.config.epochs + 1):
+            train_logs = train_one_epoch_debug_time(
+                model=self.model,
+                loader=train_loader,
+                optimizer=self.optimizer,
+                loss_fn=self.loss_fn,
+                metric_fns=self.metric_fns,
+                device=self.device,
+                grad_clip_norm=self.config.grad_clip_norm,
+            )
+
+            self.history["train_loss"].append(train_logs["loss"])
+            self._log_epoch("train", train_logs, epoch)
+
+            val_logs = None
+            if val_loader is not None and epoch % self.config.validate_every == 0:
+                val_logs = evaluate_one_epoch(
+                    model=self.model,
+                    loader=val_loader,
+                    loss_fn=self.loss_fn,
+                    metric_fns=self.metric_fns,
+                    device=self.device,
+                )
+                self.history["val_loss"].append(val_logs["loss"])
+                self._log_epoch("val", val_logs, epoch)
+                self._maybe_save_best(epoch, val_logs)
+
+            if self.scheduler is not None:
+                if val_logs is not None:
+                    try:
+                        self.scheduler.step(val_logs["loss"])
+                    except TypeError:
+                        self.scheduler.step()
+                else:
+                    self.scheduler.step()
+
+        return self.history
+
+    def evaluate(self, loader):
+        return evaluate_one_epoch(
+            model=self.model,
+            loader=loader,
+            loss_fn=self.loss_fn,
+            metric_fns=self.metric_fns,
+            device=self.device,
+        )
+
+    def _log_epoch(self, split, logs, epoch):
+        if self.writer is None:
+            return
+        for name, value in logs.items():
+            self.writer.add_scalar(f"{split}/{name}", value, epoch)
+
+    def _maybe_save_best(self, epoch, val_logs):
+        if self.checkpoint_dir is None:
+            return
+
+        score = val_logs[self.config.monitor]
+        improved = False
+
+        if self.best_score is None:
+            improved = True
+        elif self.config.monitor_mode == "min" and score < self.best_score:
+            improved = True
+        elif self.config.monitor_mode == "max" and score > self.best_score:
+            improved = True
+
+        if improved:
+            self.best_score = score
+            save_checkpoint(
+                model=self.model,
+                optimizer=self.optimizer,
+                scheduler=self.scheduler,
+                epoch=epoch,
+                path=f"{self.checkpoint_dir}/best.pt",
+            )

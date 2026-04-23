@@ -65,7 +65,7 @@ def test_model_forward_output_shapes():
     model = build_model(cfg).to("cpu")
 
     batch = _build_test_batch()
-    out = model(batch)
+    out = model(batch,debug=True)
 
     assert "preds" in out
     assert "backbone_out" in out

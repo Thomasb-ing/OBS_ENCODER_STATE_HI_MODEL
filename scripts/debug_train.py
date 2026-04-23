@@ -4,8 +4,8 @@ import torch
 from hi_extrapolation_model.dataset.pipeline import preprocess_fleet_frames
 from hi_extrapolation_model.dataset.engine_dataset import EngineDataset
 from hi_extrapolation_model.dataset.collate import engine_collate_fn
-# from hi_extrapolation_model.models.my_model import MyModel
-# from hi_extrapolation_model.trainers.trainer import Trainer
+from hi_extrapolation_model.models.factories import build_model
+from hi_extrapolation_model.trainers.trainer import Trainer, TrainerConfig
 # from hi_extrapolation_model.trainers.metrics import accuracy
 
 from torch.utils.data import DataLoader
@@ -20,13 +20,19 @@ with open(PATH_CONFIG, "r", encoding="utf-8") as f:
 print(cfg)
 #%%
 fleet_dict = pickle.load(open(cfg["fleet_no_process"]["fleet"],'rb'))  # ton dict brut {ESN: pd.DataFrame}
-n = len(fleet_dict) // 100
+n = len(fleet_dict)
 fleet_dict = dict(list(fleet_dict.items())[:n])
 
 #%%
 # 2. Préparer les données
 fleet_train, fleet_valid, fleet_test = preprocess_fleet_frames(fleet_dict, cfg)
+# with open("processed_dataset.pkl", "rb") as f:
+#     artifact = pickle.load(f)
 
+# fleet_train = artifact["fleet_train"]
+# fleet_valid = artifact["fleet_valid"]
+# fleet_test = artifact["fleet_test"]
+# cfg["training"]["batch_size"]=126
 #%%
 # 3. Construire les datasets
 train_dataset = EngineDataset(fleet_train)
@@ -75,9 +81,8 @@ print("x_context dtype :", batch["x_context"].dtype)
 print("y dtype :", batch["y"].dtype)
 #%%
 # 5. Construire le modèle
-from hi_extrapolation_model.models.factories import build_model
 
-device ='cpu'
+device ='cuda'
 
 model = build_model(cfg).to(device)
 
@@ -100,25 +105,24 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 model.to(device)
 
 optimizer = torch.optim.Adam(model.parameters(), lr=cfg["training"]["lr"])
-loss_fn = torch.nn.MSELoss()
-
-# 7. Construire le trainer
 trainer = Trainer(
     model=model,
     optimizer=optimizer,
-    loss_fn=loss_fn,
-    metric_fn=accuracy,
-    device=device,
+    loss_fn=model.masked_mse_loss,
+    scheduler=None,
+    writer=None,
+    config=TrainerConfig(
+        epochs=3,
+        device="cuda",
+        validate_every=2,
+        monitor="loss",
+
+        monitor_mode="min",
+    ),
 )
 
 # 8. Lancer l'entraînement
 trainer.fit(
-    train_loader=train_loader,
-    valid_loader=valid_loader,
-    epochs=cfg["training"]["epochs"],
+    train_loader,
+    valid_loader,
 )
-
-# 9. Évaluer sur test
-test_metrics = trainer.evaluate(test_loader=test_loader)
-
-print(test_metrics)

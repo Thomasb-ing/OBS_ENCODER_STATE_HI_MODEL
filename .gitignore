@@ -1,1 +1,8 @@
-.venv/
+/.venv
+/__pycache__
+/.vscode
+*.pyc
+*.png
+*.pth
+*.pkl
+*.xlsx

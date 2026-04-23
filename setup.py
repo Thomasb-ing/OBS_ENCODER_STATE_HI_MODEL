@@ -38,6 +38,7 @@ setup(
             "black>=24.0",
             "ruff>=0.6",
             "ipykernel",
+            "matplotlib",
         ],
     },
     include_package_data=True,

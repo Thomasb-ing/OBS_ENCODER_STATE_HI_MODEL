@@ -36,7 +36,7 @@ class GRUBackbone(nn.Module):
         self.hidden_dim = hidden_dim
         self.output_dim = hidden_dim * (2 if bidirectional else 1)
 
-    def forward(self, x: torch.Tensor, lengths: torch.Tensor,mask=None) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, lengths: torch.Tensor,mask=None,h0=None) -> torch.Tensor:
         """
         x: [B, T, D]
         lengths: [B]
@@ -49,7 +49,7 @@ class GRUBackbone(nn.Module):
             enforce_sorted=False,
         )
 
-        packed_out, _ = self.gru(packed)
+        packed_out, h_n = self.gru(packed, h0)
 
         out, _ = pad_packed_sequence(
             packed_out,
@@ -57,4 +57,4 @@ class GRUBackbone(nn.Module):
             total_length=x.size(1),
         )
 
-        return out
+        return out, h_n

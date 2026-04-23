@@ -1,0 +1,28 @@
+model:
+  name: model_test
+  params:
+    full_input_key: x_full
+    context_input_key: x_context
+
+
+encoder: null
+
+
+backbone:
+  name: gru
+  params:
+    input_dim: 25
+    hidden_dim: 128
+    num_layers: 2
+    dropout: 0.1
+
+
+
+head:
+  name: mlp_regression
+  params:
+    in_dim: 146
+    hidden_dim: 64
+    out_dim: 4
+    dropout: 0.1
+

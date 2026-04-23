@@ -31,7 +31,7 @@ class ModelTest(nn.Module):
         self.full_input_key = full_input_key
         self.context_input_key = context_input_key
 
-    def forward(self, batch: dict) -> dict:
+    def forward(self, batch: dict, debug: bool =False) -> dict:
         """
         batch attendu :
         {
@@ -51,7 +51,7 @@ class ModelTest(nn.Module):
 
         # 1) Backbone sur les full features
         # attendu : sortie séquentielle complète [B, T, H]
-        backbone_out = self.backbone(
+        backbone_out, _ = self.backbone(
             x_full,
             lengths=lengths,
             mask=mask,
@@ -66,15 +66,124 @@ class ModelTest(nn.Module):
         # 4) Optionnel : remettre à zéro les zones paddées
         if mask is not None:
             preds = preds.masked_fill(~mask.unsqueeze(-1), 0.0)
-
+            
+        if debug:
+            return {
+                "preds": preds,
+                "backbone_out": backbone_out,
+                "fused": fused,
+                "lengths": lengths,
+                "mask": mask,
+                "engine_ids": engine_ids,
+            }
         return {
             "preds": preds,
-            "backbone_out": backbone_out,
-            "fused": fused,
-            "lengths": lengths,
-            "mask": mask,
-            "engine_ids": engine_ids,
+            }
+
+
+    @staticmethod
+    def masked_mse_loss(
+        preds: torch.Tensor,
+        targets: torch.Tensor,
+        mask: torch.Tensor,
+    ) -> torch.Tensor:
+        """
+        preds   : [B, T, O]
+        targets : [B, T, O]
+        mask    : [B, T] bool
+        """
+        mask = mask.unsqueeze(-1).float()  # [B, T, 1]
+        sq_err = (preds - targets) ** 2
+        sq_err = sq_err * mask
+
+        denom = mask.sum() * preds.size(-1)
+        denom = denom.clamp_min(1.0)
+
+        return sq_err.sum() / denom
+    
+    
+
+
+class SVLSTM(nn.Module):
+    """
+    Architecture :
+        x_full [B, T, F_full] --> backbone --> h_seq [B, T, H]
+        concat(h_seq, x_context)            --> z [B, T, H + F_context]
+        z --> head --> preds [B, T, O]
+
+    Usage:
+    - backbone consomme x_full
+    - head consomme concat(backbone_output, x_context)
+    - prédiction de la target à chaque temps pour chaque batch
+    """
+
+    def __init__(
+        self,
+        encoder:nn.Module,
+        backbone: nn.Module,
+        head: nn.Module,
+        full_input_key: str = "x_full",
+        context_input_key: str = "x_context",
+    ):
+        super().__init__()
+        self.encoder = encoder
+        self.backbone = backbone
+        self.head = head
+        self.full_input_key = full_input_key
+        self.context_input_key = context_input_key
+
+    def forward(self, batch: dict, state=None, return_state:bool=False, debug: bool =False) -> dict:
+        """
+        batch attendu :
+        {
+            "engine_ids": list[str],
+            "x_full":    [B, T, F_full],
+            "x_context": [B, T, F_context],
+            "y":         [B, T, O],         # pas utilisé ici
+            "lengths":   [B],
+            "mask":      [B, T]
         }
+        """
+        x_full = batch[self.full_input_key]         # [B, T, F_full]
+        x_context = batch[self.context_input_key]   # [B, T, F_context]
+        lengths = batch.get("lengths", None)        # [B]
+        mask = batch.get("mask", None)              # [B, T]
+        engine_ids = batch.get("engine_ids", None)
+
+        # 1) Backbone sur les full features
+        # attendu : sortie séquentielle complète [B, T, H] + état final
+        backbone_out, final_state = self.backbone(
+            x_full,
+            lengths=lengths,
+            mask=mask,
+            h0=state,
+        )
+
+        # 2) Concaténation avec x_context
+        fused = torch.cat([backbone_out, x_context], dim=-1)   # [B, T, H + F_context]
+
+        # 3) Régression timestep-wise
+        preds = self.head(fused)                               # [B, T, O]
+
+        # 4) Optionnel : remettre à zéro les zones paddées
+        if mask is not None:
+            preds = preds.masked_fill(~mask.unsqueeze(-1), 0.0)
+            
+        out = {
+            "preds": preds,
+        }
+
+        if return_state:
+            out["final_state"] = final_state
+
+        if debug:
+            out.update({
+                "backbone_out": backbone_out,
+                "fused": fused,
+                "lengths": lengths,
+                "mask": mask,
+                "engine_ids": engine_ids,
+            })
 
 
     @staticmethod
