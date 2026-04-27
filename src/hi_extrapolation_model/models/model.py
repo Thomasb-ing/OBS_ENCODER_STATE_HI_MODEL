@@ -184,7 +184,7 @@ class SVLSTM(nn.Module):
                 "mask": mask,
                 "engine_ids": engine_ids,
             })
-
+        return out
 
     @staticmethod
     def masked_mse_loss(
