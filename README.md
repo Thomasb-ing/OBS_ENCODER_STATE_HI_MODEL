@@ -64,7 +64,13 @@ pip install torch==2.5.1+cu118 -f "https://artifactory.sofa.snm.snecma/artifacto
 4. **Install dev mode**
 
 ```bash
-pip install -e .
+pip install -e . "[dev]"
+```
+
+Pour le dev mode, si des modifications sont jugés utiles, vous pouvez tester le code via l'outil pytest
+
+```bash
+pytest tests -v
 ```
 
 

@@ -13,7 +13,8 @@ import yaml
 import pickle
 #%%
 # 1. Charger les données brutes
-PATH_CONFIG=r"C:\SafApp\WORK\OBS_ENCODER_STATE_HI_model\configs\runs\run_leap1a_sv_lstm.yaml"
+# PATH_CONFIG=r"C:\SafApp\WORK\OBS_ENCODER_STATE_HI_model\configs\runs\run_leap1a_sv_lstm.yaml"
+PATH_CONFIG=r"C:\Users\Thomas Binet\Documents\Thèse\CODING\OBS_ENCODER_STATE_HI_MODEL\configs\runs\run_leap1a_sv_lstm.yaml"
 with open(PATH_CONFIG, "r", encoding="utf-8") as f:
     cfg = yaml.safe_load(f)# ta config yaml déjà chargée
 
@@ -91,7 +92,7 @@ batch = next(iter(train_loader))
 batch = {k: v.to(device) if hasattr(v, "to") else v for k, v in batch.items()}
 
 model = build_model(cfg).to(device)
-out = model(batch)
+out = model(batch,debug=True)
 
 loss = model.masked_mse_loss(
     preds=out["preds"],
