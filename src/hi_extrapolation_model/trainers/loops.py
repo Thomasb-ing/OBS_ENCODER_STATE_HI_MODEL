@@ -170,7 +170,7 @@ def train_one_epoch_debug_time(
 ######### TBPTT ###############
 
 
-def TBPP_train_one_epoch(model, loader, optimizer, loss_fn, metric_fns, device, cluster, grad_clip_norm=None):
+def train_one_epoch_tbptt(model, loader, optimizer, loss_fn, metric_fns, device, cluster, grad_clip_norm=None):
     model.train()
 
     running = EpochTracker(metric_names=list(metric_fns.keys()))
@@ -180,7 +180,7 @@ def TBPP_train_one_epoch(model, loader, optimizer, loss_fn, metric_fns, device, 
 
         optimizer.zero_grad()
 
-        outputs = model(batch    # dans le batch y a "x_full","x_context","lengths","mask"
+        outputs = model(batch,state=state, return_state=True     # dans le batch y a "x_full","x_context","lengths","mask"
         )["preds"]
 
         loss = loss_fn(outputs, batch["y"], batch["mask"])
@@ -200,5 +200,85 @@ def TBPP_train_one_epoch(model, loader, optimizer, loss_fn, metric_fns, device, 
             for metric_name, metric_fn in metric_fns.items():
                 metric_value = metric_fn(outputs, batch["y"], batch["mask"])
                 running.update(metric_name, float(metric_value), n=batch["x_full"].size(0))
+
+    return running.compute()
+
+
+
+
+def train_one_epoch_tbptt(
+    model,
+    loader,
+    optimizer,
+    loss_fn,
+    metric_fns,
+    device,
+    chunk_len,
+    grad_clip_norm=None,
+):
+    model.train()
+    running = EpochTracker(metric_names=list(metric_fns.keys()))
+
+    for batch in loader:
+        batch = move_batch_to_device(batch, device)
+
+        # état récurrent transporté entre chunks d'un même batch
+        state = None
+
+        T = batch["x_full"].size(1)
+
+        for start in range(0, T, chunk_len):
+            chunk_batch, raw_chunk_lengths, chunk_mask = _build_chunk_batch(
+                batch=batch,
+                start=start,
+                chunk_len=chunk_len,
+            )
+
+            # s'il n'y a plus aucune donnée valide dans ce chunk, on arrête
+            if not chunk_mask.any():
+                break
+
+            optimizer.zero_grad(set_to_none=True)
+
+            out = model(
+                chunk_batch,
+                state=state,
+                return_state=True,
+            )
+
+            preds = out["preds"]
+            new_state = out["final_state"]
+
+            # pour les séries "inactives" (chunk_length=0), on ne veut pas
+            # que le GRU mette à jour l'état sur le padding artificiel
+            active_mask = raw_chunk_lengths > 0
+            new_state = _restore_inactive_state(new_state, state, active_mask)
+
+            loss = loss_fn(preds, chunk_batch["y"], chunk_batch["mask"])
+            loss.backward()
+
+            if grad_clip_norm is not None:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip_norm)
+
+            optimizer.step()
+
+            # TBPTT = coupure du graphe entre chunks
+            state = _detach_state(new_state)
+
+            with torch.no_grad():
+                # pondération plus cohérente en TBPTT:
+                # nombre de pas valides plutôt que nombre de séries
+                n_valid = int(chunk_batch["mask"].sum().item())
+
+                running.update("loss", float(loss.item()), n=n_valid)
+
+                preds_detached = preds.detach()
+                for metric_name, metric_fn in metric_fns.items():
+                    metric_value = metric_fn(
+                        preds_detached,
+                        chunk_batch["y"],
+                        chunk_batch["mask"],
+                    )
+                    running.update(metric_name, float(metric_value), n=n_valid)
 
     return running.compute()

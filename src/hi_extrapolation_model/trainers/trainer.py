@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from .loops import train_one_epoch,train_one_epoch_debug_time, evaluate_one_epoch
+from .loops import train_one_epoch,train_one_epoch_tbptt,train_one_epoch_debug_time, evaluate_one_epoch
 from .utils import save_checkpoint
 
 @dataclass
@@ -12,7 +12,8 @@ class TrainerConfig:
     save_best_only: bool = True
     monitor: str = "val_loss"
     monitor_mode: str = "min"
-
+    use_tbptt: bool = False
+    tbptt_chunk_len: int | None = None
 
 class Trainer:
     def __init__(
@@ -46,7 +47,8 @@ class Trainer:
 
     def fit(self, train_loader, val_loader=None):
         for epoch in range(1, self.config.epochs + 1):
-            train_logs = train_one_epoch_debug_time(
+            if self.config.use_tbptt:
+                train_logs=train_one_epoch_tbptt(
                 model=self.model,
                 loader=train_loader,
                 optimizer=self.optimizer,
@@ -54,7 +56,17 @@ class Trainer:
                 metric_fns=self.metric_fns,
                 device=self.device,
                 grad_clip_norm=self.config.grad_clip_norm,
-            )
+                )
+            else:
+                train_logs = train_one_epoch(
+                    model=self.model,
+                    loader=train_loader,
+                    optimizer=self.optimizer,
+                    loss_fn=self.loss_fn,
+                    metric_fns=self.metric_fns,
+                    device=self.device,
+                    grad_clip_norm=self.config.grad_clip_norm,
+                )
 
             self.history["train_loss"].append(train_logs["loss"])
             self._log_epoch("train", train_logs, epoch)
