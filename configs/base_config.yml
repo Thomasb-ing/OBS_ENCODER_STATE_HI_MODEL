@@ -1,0 +1,130 @@
+experiment:
+  name: Model_LEAP_BIG_hs_40_MLP_100
+  dataset_name: LEAP-1A_cut
+  seed: 42
+  detect_anomaly: true
+
+fleet_no_process:
+  fleet: dico_data2016-2025_07_29_fullcol.pkl
+
+features:
+  all_features:
+    - snapshot.zxm
+    - snapshot.ztoil
+    - snapshot.zpoil
+    - snapshot.zpcn25
+    - snapshot.zt25
+    - snapshot.zt3
+    - snapshot.zt49
+    - snapshot.zps1a
+    - snapshot.zpcn12
+    - snapshot.tat_eng
+    - flights_enriched.departure_metar_temp_f
+    - flights_enriched.departure_metar_pressure
+    - flights_enriched.departure_metar_rel_humidity
+    - flights_enriched.departure_metar_wind_speed
+    - flights_enriched.departure_metar_wind_dir
+    - flights_enriched.arrival_metar_temp_f
+    - flights_enriched.arrival_metar_pressure
+    - flights_enriched.arrival_metar_rel_humidity
+    - flights_enriched.arrival_metar_wind_speed
+    - flights_enriched.arrival_metar_wind_dir
+    - flights_enriched.ammonia
+    - flights_enriched.ammonium
+    - flights_enriched.black_carbon
+    - flights_enriched.mass_fraction_cloud_ice_water
+    - flights_enriched.relative_humidity
+  predict_features:
+    # - snapshot.zpcn25
+    # - snapshot.zt25
+    # - snapshot.zt3
+    - snapshot.zt49
+  drop_features:
+    - snapshot.zxm
+    - snapshot.ztoil
+    - snapshot.zpoil
+    - snapshot.zpcn25
+    - snapshot.zt25
+    - snapshot.zt3
+    - snapshot.zt49
+  context_features:
+    - snapshot.tat_eng
+    - snapshot.zps1a
+    - snapshot.zpcn12
+    - flights_enriched.departure_metar_temp_f
+    - flights_enriched.departure_metar_pressure
+    - flights_enriched.departure_metar_rel_humidity
+    - flights_enriched.departure_metar_wind_speed
+    - flights_enriched.departure_metar_wind_dir
+    - flights_enriched.arrival_metar_temp_f
+    - flights_enriched.arrival_metar_pressure
+    - flights_enriched.arrival_metar_rel_humidity
+    - flights_enriched.arrival_metar_wind_speed
+    - flights_enriched.arrival_metar_wind_dir
+    - flights_enriched.ammonia
+    - flights_enriched.ammonium
+    - flights_enriched.black_carbon
+    - flights_enriched.mass_fraction_cloud_ice_water
+    - flights_enriched.relative_humidity
+
+preprocessing:
+  features: 
+    - snapshot.flght_msg_strt_dttm
+    - snapshot.src_tl_num
+  type_col_all_feature: float32
+  min_length: 300
+  max_length: 15000
+  split_by_contiguous_tail: True
+  tail_column: snapshot.src_tl_num
+  sort_by: snapshot.flght_msg_strt_dttm
+
+
+data_split:
+  random_seed: 42
+  train_ratio: 0.70
+  valid_ratio: 0.15
+  test_ratio: 0.15
+  who: basic
+
+
+
+model:
+  name: model_test
+  params:
+    full_input_key: x_full
+    context_input_key: x_context
+
+
+encoder: null
+
+
+backbone:
+  name: gru
+  params:
+    input_dim: 25
+    hidden_dim: 128
+    num_layers: 2
+    dropout: 0.1
+
+
+
+head:
+  name: mlp_regression
+  params:
+    in_dim: 146   # hidden_dim + dim_feature_context (18)
+    hidden_dim: 64
+    out_dim: 1
+    dropout: 0.1
+
+
+
+training:
+  epochs: 10
+  batch_size: 64
+  lr: 0.01
+  print_freq: 100
+  resume: ""
+
+normalization:
+  apply: true
+  PATH_norm: configs/runs/metadata_normalizer.pkl
