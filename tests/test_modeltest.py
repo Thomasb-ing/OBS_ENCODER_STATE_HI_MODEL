@@ -1,5 +1,6 @@
 import yaml
 import torch
+from pathlib import Path
 
 from hi_extrapolation_model.models.factories import build_model
 from hi_extrapolation_model.models.encoders.identity import IdentityEncoder
@@ -7,7 +8,7 @@ from hi_extrapolation_model.models.backbones.gru import GRUBackbone
 from hi_extrapolation_model.models.heads.mlp import MLPRegressor
 
 
-CONFIG_PATH = r"C:\SafApp\WORK\OBS_ENCODER_STATE_HI_model\tests\fixtures\config_model_test.yaml"
+CONFIG_PATH = Path(__file__).parent / "fixtures" / "config_model_test.yaml"
 
 
 def _load_cfg():
@@ -74,3 +75,14 @@ def test_model_forward_output_shapes():
     assert out["backbone_out"].shape == (2, 20, 128)
     assert out["fused"].shape == (2, 20, 146)
     assert out["preds"].shape == (2, 20, 4)
+
+
+def test_scalar_regression_head_keeps_signal():
+    head = MLPRegressor(in_dim=8, hidden_dim=4, out_dim=1, dropout=0.0)
+    head.eval()
+
+    x = torch.randn(3, 5, 8)
+    out = head(x)
+
+    assert out.shape == (3, 5, 1)
+    assert torch.std(out) > 0

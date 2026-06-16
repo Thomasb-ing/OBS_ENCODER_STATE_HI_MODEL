@@ -14,8 +14,8 @@ import pickle
 #%%
 # 1. Charger les données brutes
 # PATH_CONFIG=r"C:\SafApp\WORK\OBS_ENCODER_STATE_HI_model\configs\runs\run_leap1a_sv_lstm.yaml"
-#PATH_CONFIG=r"C:\Users\Thomas Binet\Documents\Thèse\CODING\OBS_ENCODER_STATE_HI_MODEL\configs\runs\run_leap1a_sv_lstm.yaml"
-PATH_CONFIG=r"/Users/thomasbinet/Documents/These/Code/OBS_ENCODER_STATE_HI_MODEL/configs/runs/test_transfert_poids_model.yaml"
+PATH_CONFIG=r"C:\Users\Thomas Binet\Documents\Thèse\CODING\OBS_ENCODER_STATE_HI_MODEL\configs\runs\run_leap1a_sv_lstm.yaml"
+#PATH_CONFIG=r"/Users/thomasbinet/Documents/These/Code/OBS_ENCODER_STATE_HI_MODEL/configs/runs/test_transfert_poids_model.yaml"
 
 with open(PATH_CONFIG, "r", encoding="utf-8") as f:
     cfg = yaml.safe_load(f)# ta config yaml déjà chargée
@@ -46,13 +46,13 @@ fleet_train, fleet_valid, fleet_test = preprocess_fleet_frames(fleet_dict, cfg)
 # fleet_test = artifact["fleet_test"]
 # cfg["training"]["batch_size"]=126
 #%%
-with open("/Users/thomasbinet/Documents/These/Code/DATA/configs/runs/processed_dataset_sup_300.pkl", "rb") as f:
-    artifact = pickle.load(f)
+# with open("/Users/thomasbinet/Documents/These/Code/DATA/configs/runs/processed_dataset_sup_300.pkl", "rb") as f:
+#     artifact = pickle.load(f)
 
-fleet_train = artifact["fleet_train"]
-fleet_valid = artifact["fleet_valid"]
-fleet_test = artifact["fleet_test"]
-cfg["training"]["batch_size"]=126
+# fleet_train = artifact["fleet_train"]
+# fleet_valid = artifact["fleet_valid"]
+# fleet_test = artifact["fleet_test"]
+# cfg["training"]["batch_size"]=126
 #%%
 # 3. Construire les datasets
 train_dataset = EngineDataset(fleet_train)
@@ -132,7 +132,7 @@ trainer = Trainer(
     scheduler=None,
     writer=None,
     config=TrainerConfig(
-        epochs=3,
+        epochs=10,
         device=device, # mps pour mac
         validate_every=2,
         monitor="loss",

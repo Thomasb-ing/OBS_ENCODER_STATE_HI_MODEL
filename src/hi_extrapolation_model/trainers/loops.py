@@ -11,7 +11,7 @@ def train_one_epoch(model, loader, optimizer, loss_fn, metric_fns, device, grad_
     running = EpochTracker(metric_names=list(metric_fns.keys()))
     
     
-    for batch in enumerate(loader):
+    for batch_idx,batch in enumerate(loader):
         batch = move_batch_to_device(batch, device)
 
         optimizer.zero_grad()
