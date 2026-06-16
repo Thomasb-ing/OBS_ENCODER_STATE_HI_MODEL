@@ -1,6 +1,7 @@
 ## Information préliminaires
 
 ### Structure du projet
+```
 OBS_ENCODER_STATE_HI_MODEL/
 ├── .git/
 ├── .gitignore
@@ -27,7 +28,7 @@ OBS_ENCODER_STATE_HI_MODEL/
         ├── utils/
         │   ├── __init__.py
         │   └── helpers.py
-
+```s
 
 
 ## Installation

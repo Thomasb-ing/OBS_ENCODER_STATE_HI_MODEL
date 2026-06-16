@@ -27,7 +27,7 @@ class FleetStandardizer:
             axis=0,
             ignore_index=True
         )
-
+        
         self.mean_ = concat_df.mean()
         self.std_ = concat_df.std().replace(0.0, 1.0)
         self.is_fitted = True

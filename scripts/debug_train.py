@@ -14,7 +14,9 @@ import pickle
 #%%
 # 1. Charger les données brutes
 # PATH_CONFIG=r"C:\SafApp\WORK\OBS_ENCODER_STATE_HI_model\configs\runs\run_leap1a_sv_lstm.yaml"
-PATH_CONFIG=r"C:\Users\Thomas Binet\Documents\Thèse\CODING\OBS_ENCODER_STATE_HI_MODEL\configs\runs\run_leap1a_sv_lstm.yaml"
+#PATH_CONFIG=r"C:\Users\Thomas Binet\Documents\Thèse\CODING\OBS_ENCODER_STATE_HI_MODEL\configs\runs\run_leap1a_sv_lstm.yaml"
+PATH_CONFIG=r"/Users/thomasbinet/Documents/These/Code/OBS_ENCODER_STATE_HI_MODEL/configs/runs/test_transfert_poids_model.yaml"
+
 with open(PATH_CONFIG, "r", encoding="utf-8") as f:
     cfg = yaml.safe_load(f)# ta config yaml déjà chargée
 
@@ -23,7 +25,16 @@ print(cfg)
 fleet_dict = pickle.load(open(cfg["fleet_no_process"]["fleet"],'rb'))  # ton dict brut {ESN: pd.DataFrame}
 n = len(fleet_dict)
 fleet_dict = dict(list(fleet_dict.items())[:n])
+#%%
 
+['598480',
+'598411',
+'598522',
+'599811',
+'59A414',
+'59B189',
+'598193',
+'59B923']
 #%%
 # 2. Préparer les données
 fleet_train, fleet_valid, fleet_test = preprocess_fleet_frames(fleet_dict, cfg)
@@ -34,6 +45,14 @@ fleet_train, fleet_valid, fleet_test = preprocess_fleet_frames(fleet_dict, cfg)
 # fleet_valid = artifact["fleet_valid"]
 # fleet_test = artifact["fleet_test"]
 # cfg["training"]["batch_size"]=126
+#%%
+with open("/Users/thomasbinet/Documents/These/Code/DATA/configs/runs/processed_dataset_sup_300.pkl", "rb") as f:
+    artifact = pickle.load(f)
+
+fleet_train = artifact["fleet_train"]
+fleet_valid = artifact["fleet_valid"]
+fleet_test = artifact["fleet_test"]
+cfg["training"]["batch_size"]=126
 #%%
 # 3. Construire les datasets
 train_dataset = EngineDataset(fleet_train)
@@ -83,7 +102,7 @@ print("y dtype :", batch["y"].dtype)
 #%%
 # 5. Construire le modèle
 
-device ='cuda'
+device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
 model = build_model(cfg).to(device)
 
@@ -102,7 +121,7 @@ loss = model.masked_mse_loss(
 #%%
 
 # 6. Optimizer / loss / device
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 model.to(device)
 
 optimizer = torch.optim.Adam(model.parameters(), lr=cfg["training"]["lr"])
@@ -114,7 +133,7 @@ trainer = Trainer(
     writer=None,
     config=TrainerConfig(
         epochs=3,
-        device="cuda",
+        device=device, # mps pour mac
         validate_every=2,
         monitor="loss",
 

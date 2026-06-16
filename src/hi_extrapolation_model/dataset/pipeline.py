@@ -13,7 +13,7 @@ def preprocess_fleet_frames(fleet_dict, cfg):
     do_split_tail = cfg["preprocessing"].get("split_by_contiguous_tail", False)
 
     for engine_id, df in fleet_dict.items():
-        df_processed = preprocess_single_engine_dataframe(df, cfg) # sort+ dropna + selection des colonnes (a la fois celle du training + celles du preprocessing)
+        df_processed = preprocess_single_engine_dataframe(df, cfg) # sort+ dropna +drop_aberant_values? + selection des colonnes (a la fois celle du training + celles du preprocessing)
         
         if do_split_tail:
             segments_dict, metadata_rows = split_engine_dataframe_by_contiguous_tail(

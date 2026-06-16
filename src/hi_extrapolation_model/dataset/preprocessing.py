@@ -37,7 +37,8 @@ def preprocess_single_engine_dataframe(df, cfg):
     #ensuite on garde que les colonnes d'intérêt
     df = clean_df_columns(df, cfg['features']['all_features'] + cfg['preprocessing']['features']) # on garde aussi les features de preprocessing pour la suite (comme la date de dépose du moteur ou la date de début du vol pour faire des découpages par exemple)
     # on transforme les colonnes en float64
-    limit = np.finfo(np.float32).max
+    #limit = np.finfo(np.float32).max
+    limit=10e20
 
     for col in cfg['features']['all_features']:
         s = pd.to_numeric(df[col], errors="coerce")
