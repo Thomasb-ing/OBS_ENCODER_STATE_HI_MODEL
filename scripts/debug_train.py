@@ -14,7 +14,8 @@ import pickle
 #%%
 # 1. Charger les données brutes
 # PATH_CONFIG=r"C:\SafApp\WORK\OBS_ENCODER_STATE_HI_model\configs\runs\run_leap1a_sv_lstm.yaml"
-PATH_CONFIG=r"C:\Users\Thomas Binet\Documents\Thèse\CODING\OBS_ENCODER_STATE_HI_MODEL\configs\runs\run_leap1a_sv_lstm.yaml"
+# PATH_CONFIG=r"C:\Users\Thomas Binet\Documents\Thèse\CODING\OBS_ENCODER_STATE_HI_MODEL\configs\runs\run_leap1a_sv_lstm.yaml"
+PATH_CONFIG=r"C:\Users\Thomas Binet\Documents\Thèse\CODING\OBS_ENCODER_STATE_HI_MODEL\configs\runs\run_model_GRU_split_entier_engine.yaml"
 #PATH_CONFIG=r"/Users/thomasbinet/Documents/These/Code/OBS_ENCODER_STATE_HI_MODEL/configs/runs/test_transfert_poids_model.yaml"
 
 with open(PATH_CONFIG, "r", encoding="utf-8") as f:
@@ -25,16 +26,16 @@ print(cfg)
 fleet_dict = pickle.load(open(cfg["fleet_no_process"]["fleet"],'rb'))  # ton dict brut {ESN: pd.DataFrame}
 n = len(fleet_dict)
 fleet_dict = dict(list(fleet_dict.items())[:n])
-#%%
+# #%%
 
-['598480',
-'598411',
-'598522',
-'599811',
-'59A414',
-'59B189',
-'598193',
-'59B923']
+# ['598480',
+# '598411',
+# '598522',
+# '599811',
+# '59A414',
+# '59B189',
+# '598193',
+# '59B923']
 #%%
 # 2. Préparer les données
 fleet_train, fleet_valid, fleet_test = preprocess_fleet_frames(fleet_dict, cfg)
@@ -124,7 +125,13 @@ loss = model.masked_mse_loss(
 device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 model.to(device)
 
-optimizer = torch.optim.Adam(model.parameters(), lr=cfg["training"]["lr"])
+# optimizer = torch.optim.Adam(model.parameters(), lr=cfg["training"]["lr"])
+optimizer = torch.optim.AdamW(
+    model.parameters(),
+    lr=1e-3,
+    weight_decay=1e-4,
+)
+
 trainer = Trainer(
     model=model,
     optimizer=optimizer,
@@ -132,9 +139,9 @@ trainer = Trainer(
     scheduler=None,
     writer=None,
     config=TrainerConfig(
-        epochs=10,
+        epochs=200,
         device=device, # mps pour mac
-        validate_every=2,
+        validate_every=10,
         monitor="loss",
 
         monitor_mode="min",

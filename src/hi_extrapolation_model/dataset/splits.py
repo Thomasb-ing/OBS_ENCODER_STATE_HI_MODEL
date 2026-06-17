@@ -122,6 +122,46 @@ def manage_split(data_fleet,cfg):
         list_id_train = keys[:n_train]
         list_id_valid = keys[n_train:n_train + n_val]
         list_id_test = keys[n_train + n_val:]
+    if cfg['data_split']['who']=='by_entier_engine':
+        from collections import defaultdict
+        
+        keys = list(data_fleet.keys())
+        engines_to_subkeys = defaultdict(list)
+
+        for key in keys:
+            engine_id = key.rsplit("_", 1)[0]
+            engines_to_subkeys[engine_id].append(key)
+
+        # Liste des moteurs physiques
+        engine_ids = list(engines_to_subkeys.keys())
+        random.shuffle(engine_ids)
+
+        n = len(engine_ids)
+        n_train = int(0.70 * n)
+        n_val = int(0.15 * n)
+
+        train_engines = engine_ids[:n_train]
+        valid_engines = engine_ids[n_train:n_train + n_val]
+        test_engines = engine_ids[n_train + n_val:]
+
+        # On récupère toutes les sous-clés associées à chaque moteur
+        list_id_train = [
+            subkey
+            for engine_id in train_engines
+            for subkey in engines_to_subkeys[engine_id]
+        ]
+
+        list_id_valid = [
+            subkey
+            for engine_id in valid_engines
+            for subkey in engines_to_subkeys[engine_id]
+        ]
+
+        list_id_test = [
+            subkey
+            for engine_id in test_engines
+            for subkey in engines_to_subkeys[engine_id]
+        ]
 
     else:
         # on récupère les moteurs qui doivent forcément être dans le test (si y en a)

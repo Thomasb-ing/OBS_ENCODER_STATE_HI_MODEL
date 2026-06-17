@@ -3,17 +3,19 @@
 
 
 # from .encoders.mlp import MLPEncoder
+
 from .encoders.identity import IdentityEncoder
 # from .encoders.cnn import CNNEncoder
 
 from .backbones.gru import GRUBackbone
+from .backbones.identity import IdentityBackbone
 # from .backbones.lstm import LSTMBackbone
 # from .backbones.transformer import TransformerBackbone
 
 from .heads.mlp import MLPRegressor
 
 from .model import ModelTest
-
+from .model import ModelContextOnly
 ENCODER_REGISTRY = {
     # "mlp": MLPEncoder,
     "identity": IdentityEncoder,
@@ -21,6 +23,7 @@ ENCODER_REGISTRY = {
 
 BACKBONE_REGISTRY = {
     "gru": GRUBackbone,
+    "identity": IdentityBackbone,
     # "lstm": LSTMBackbone,
     # "transformer": TransformerBackbone,
 }
@@ -32,4 +35,5 @@ HEAD_REGISTRY = {
 
 MODEL_REGISTRY = {
     "model_test": ModelTest,
+    "ModelContextOnly": ModelContextOnly,
 }

@@ -8,7 +8,7 @@ from .registry import (
     HEAD_REGISTRY,
 )
 from .encoders.identity import IdentityEncoder
-
+from .backbones.identity import IdentityBackbone
 
 def build_encoder(cfg):
     if cfg is None:
@@ -19,6 +19,8 @@ def build_encoder(cfg):
 
 
 def build_backbone(cfg):
+    if cfg is None:
+        return IdentityBackbone()
     cls = BACKBONE_REGISTRY[cfg["name"]]
     return cls(**cfg.get("params", {}))
 
