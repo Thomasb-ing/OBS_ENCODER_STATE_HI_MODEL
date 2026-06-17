@@ -24,6 +24,7 @@ setup(
         "tqdm>=4.66",
         "tensorboard>=2.18",
         "pyyaml",
+        "omegaconf>=2.4",
     ],
     extras_require={
         "torch": [
