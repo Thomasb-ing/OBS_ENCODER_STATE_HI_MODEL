@@ -122,29 +122,69 @@ def manage_split(data_fleet,cfg):
         list_id_train = keys[:n_train]
         list_id_valid = keys[n_train:n_train + n_val]
         list_id_test = keys[n_train + n_val:]
+
     if cfg['data_split']['who']=='by_entier_engine':
         from collections import defaultdict
         
         keys = list(data_fleet.keys())
+
+        # 1. Regrouper les sous-moteurs par moteur physique
+        # Exemple : "1234_0", "1234_1", "1234_2" -> "1234"
         engines_to_subkeys = defaultdict(list)
 
         for key in keys:
             engine_id = key.rsplit("_", 1)[0]
             engines_to_subkeys[engine_id].append(key)
 
-        # Liste des moteurs physiques
+        # 2. Calculer la taille totale de chaque moteur physique
+        # On suppose que data_fleet[key] est une série temporelle ou un objet avec len(...)
+        engine_sizes = {}
+
+        for engine_id, subkeys in engines_to_subkeys.items():
+            total_size = 0
+
+            for subkey in subkeys:
+                total_size += len(data_fleet[subkey])
+
+            engine_sizes[engine_id] = total_size
+
+        # 3. Mélanger les moteurs physiques
         engine_ids = list(engines_to_subkeys.keys())
         random.shuffle(engine_ids)
 
-        n = len(engine_ids)
-        n_train = int(0.70 * n)
-        n_val = int(0.15 * n)
+        # 4. Calculer les seuils en nombre total de points temporels
+        total_data_size = sum(engine_sizes.values())
 
-        train_engines = engine_ids[:n_train]
-        valid_engines = engine_ids[n_train:n_train + n_val]
-        test_engines = engine_ids[n_train + n_val:]
+        train_target_size = 0.70 * total_data_size
+        valid_target_size = 0.15 * total_data_size
 
-        # On récupère toutes les sous-clés associées à chaque moteur
+        train_engines = []
+        valid_engines = []
+        test_engines = []
+
+        current_train_size = 0
+        current_valid_size = 0
+
+        # 5. Remplir train jusqu'à atteindre environ 70% des données
+        idx = 0
+
+        while idx < len(engine_ids) and current_train_size < train_target_size:
+            engine_id = engine_ids[idx]
+            train_engines.append(engine_id)
+            current_train_size += engine_sizes[engine_id]
+            idx += 1
+
+        # 6. Remplir validation jusqu'à atteindre environ 15% des données
+        while idx < len(engine_ids) and current_valid_size < valid_target_size:
+            engine_id = engine_ids[idx]
+            valid_engines.append(engine_id)
+            current_valid_size += engine_sizes[engine_id]
+            idx += 1
+
+        # 7. Le reste va dans test
+        test_engines = engine_ids[idx:]
+
+        # 8. Récupérer toutes les sous-clés associées aux moteurs sélectionnés
         list_id_train = [
             subkey
             for engine_id in train_engines
