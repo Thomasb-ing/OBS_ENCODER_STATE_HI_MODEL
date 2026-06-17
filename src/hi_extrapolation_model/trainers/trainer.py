@@ -14,6 +14,8 @@ class TrainerConfig:
     monitor_mode: str = "min"
     use_tbptt: bool = False
     tbptt_chunk_len: int | None = None
+    early_stopping_patience: int | None = None
+    early_stopping_min_delta: float = 0.0
 
 class Trainer:
     def __init__(
@@ -55,6 +57,7 @@ class Trainer:
                 loss_fn=self.loss_fn,
                 metric_fns=self.metric_fns,
                 device=self.device,
+                chunk_len=self.config.tbptt_chunk_len,
                 grad_clip_norm=self.config.grad_clip_norm,
                 )
             else:
