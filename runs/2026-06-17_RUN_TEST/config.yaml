@@ -1,11 +1,20 @@
 experiment:
-  name: Model_LEAP_BIG_hs_40_MLP_100
-  dataset_name: LEAP-1A_cut
+  name: TEST_RUN
+  dataset_name: dico_data2016-2025_07_29_fullcol.pkl
   seed: 42
   detect_anomaly: true
 
+paths:
+  parent_dir: ${oc.env:SCRIPT_DIR}
+  data_dir: ${oc.env:DATA_ROOT}
+
+  logs_dir: ${paths.parent_dir}/logs
+  checkpoints_dir: ${paths.parent_dir}/checkpoints
+  tensorboard_dir: ${paths.parent_dir}/tensorboard
+
+
 fleet_no_process:
-  fleet: dico_data2016-2025_07_29_fullcol.pkl
+  fleet: ${paths.data_dir}/dico_data2016-2025_07_29_fullcol.pkl
 
 features:
   all_features:
@@ -79,12 +88,19 @@ preprocessing:
   sort_by: snapshot.flght_msg_strt_dttm
 
 
+normalization:
+  apply: true
+  PATH_norm: ${paths.parent_dir}/metadata_normalizer.pkl
+
+
 data_split:
   random_seed: 42
   train_ratio: 0.70
   valid_ratio: 0.15
   test_ratio: 0.15
   who: basic
+
+
 
 model:
   name: model_test
@@ -114,14 +130,11 @@ head:
 
 training:
   epochs: 10
+  validate_every: 2
   batch_size: 64
-  bucket_by_length: true
-  bucket_size_multiplier: 50
-  drop_last: false
+#  bucket_by_length: true
+#  bucket_size_multiplier: 50
+#  drop_last: false
   lr: 0.01
   print_freq: 100
   resume: ""
-
-normalization:
-  apply: true
-  PATH_norm: configs/runs/metadata_normalizer.pkl

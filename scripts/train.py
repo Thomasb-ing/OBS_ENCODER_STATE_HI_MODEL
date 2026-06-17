@@ -21,14 +21,5 @@ from hi_extrapolation_model.cli.train import main
 
 
 if __name__ == "__main__":
-#    from pathlib import Path
-#    import argparse
-
-#    parser = argparse.ArgumentParser()
-#    parser.add_argument("--data_dir", type=Path, required=True)
-#    parser.add_argument("--parent_exp_file", type=Path, required=True)
-
-#    args = parser.parse_args()
-
     main()
     print('END OF TRAINING')
