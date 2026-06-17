@@ -22,18 +22,24 @@ from hi_extrapolation_model.utils.config_utils import build_run_paths,set_seed,i
 
 
 
-
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Lancement d'un entraînement SA-LSTM depuis YAML")
-    parser.add_argument(
-        "--config",
-        type=str,
-        required=True,
-        help="Chemin vers le fichier YAML de configuration",
-    )
-    args = parser.parse_args()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--data_dir", type=Path, required=True)
+    parser.add_argument("--parent_exp_file", type=Path, required=True)
 
-    cfg = load_yaml(args.config)
+    args = parser.parse_args()
+    
+#    parser.add_argument(
+#       "--config",
+#        type=str,
+#        required=True,
+#        help="Chemin vers le fichier YAML de configuration",
+#    )
+#    args = parser.parse_args()
+
+    cfg = load_yaml(str(args.parent_exp_file)+"/config.yaml")
+    print(f"Configuration loaded from {args.parent_exp_file}/config.yaml")
+    return 0
 
     if cfg["experiment"].get("detect_anomaly", False):
         torch.autograd.set_detect_anomaly(True)
