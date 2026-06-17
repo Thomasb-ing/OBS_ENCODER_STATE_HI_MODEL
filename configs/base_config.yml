@@ -121,6 +121,9 @@ head:
 training:
   epochs: 10
   batch_size: 64
+  bucket_by_length: true
+  bucket_size_multiplier: 50
+  drop_last: false
   lr: 0.01
   print_freq: 100
   resume: ""
