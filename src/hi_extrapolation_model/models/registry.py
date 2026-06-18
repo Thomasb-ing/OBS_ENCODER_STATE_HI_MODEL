@@ -7,7 +7,7 @@
 from .encoders.identity import IdentityEncoder
 # from .encoders.cnn import CNNEncoder
 
-from .backbones.gru import GRUBackbone
+from .backbones.gru import GRUBackbone,GRUMPSBackbone
 from .backbones.identity import IdentityBackbone
 # from .backbones.lstm import LSTMBackbone
 # from .backbones.transformer import TransformerBackbone
@@ -24,6 +24,7 @@ ENCODER_REGISTRY = {
 BACKBONE_REGISTRY = {
     "gru": GRUBackbone,
     "identity": IdentityBackbone,
+    "gru_mps": GRUMPSBackbone,
     # "lstm": LSTMBackbone,
     # "transformer": TransformerBackbone,
 }

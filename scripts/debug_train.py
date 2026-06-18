@@ -15,8 +15,8 @@ import pickle
 # 1. Charger les données brutes
 # PATH_CONFIG=r"C:\SafApp\WORK\OBS_ENCODER_STATE_HI_model\configs\runs\run_leap1a_sv_lstm.yaml"
 # PATH_CONFIG=r"C:\Users\Thomas Binet\Documents\Thèse\CODING\OBS_ENCODER_STATE_HI_MODEL\configs\runs\run_leap1a_sv_lstm.yaml"
-PATH_CONFIG=r"C:\Users\Thomas Binet\Documents\Thèse\CODING\OBS_ENCODER_STATE_HI_MODEL\configs\runs\run_model_GRU_split_entier_engine.yaml"
-#PATH_CONFIG=r"/Users/thomasbinet/Documents/These/Code/OBS_ENCODER_STATE_HI_MODEL/configs/runs/test_transfert_poids_model.yaml"
+#PATH_CONFIG=r"C:\Users\Thomas Binet\Documents\Thèse\CODING\OBS_ENCODER_STATE_HI_MODEL\configs\runs\run_model_GRU_split_entier_engine.yaml"
+PATH_CONFIG=r"/Users/thomasbinet/Documents/These/Code/OBS_ENCODER_STATE_HI_MODEL/configs/runs/test_transfert_poids_model.yaml"
 
 with open(PATH_CONFIG, "r", encoding="utf-8") as f:
     cfg = yaml.safe_load(f)# ta config yaml déjà chargée

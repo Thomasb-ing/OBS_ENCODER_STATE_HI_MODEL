@@ -24,6 +24,9 @@ from hi_extrapolation_model.dataset.engine_dataset import EngineDataset
 from hi_extrapolation_model.dataset.collate import engine_collate_fn
 from hi_extrapolation_model.models.factories import build_model
 from hi_extrapolation_model.trainers.trainer import Trainer, TrainerConfig
+from hi_extrapolation_model.utils.device_utils import resolve_device
+from hi_extrapolation_model.trainers.factories import build_optimizer,build_scheduler
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -31,14 +34,14 @@ def main() -> None:
     parser.add_argument("--parent_exp_file", type=Path, required=True)
 
     args = parser.parse_args()
-    cfg = OmegaConf.load(args.config)
+    cfg = OmegaConf.load(str(args.parent_exp_file)+"/config.yaml")
     cfg = OmegaConf.to_container(cfg, resolve=True)
 #    cfg = load_yaml(str(args.parent_exp_file)+"/config.yaml")
     print(f"Configuration loaded from {args.parent_exp_file}/config.yaml")
     
     print('Chargement du dict de fleet')
-    fleet_dict = pickle.load(open(str(args.data_dir)+"/"+cfg["fleet_no_process"]["fleet"],'rb'))
-    print(f"Fleet dict loaded from {str(args.data_dir)+"/"+cfg['fleet_no_process']['fleet']}")
+    fleet_dict = pickle.load(open(cfg["fleet_no_process"]["fleet"],'rb'))
+    print(f"Fleet dict loaded from {cfg['fleet_no_process']['fleet']}")
 
     print('Préparation des données')
     print('*****')
@@ -76,17 +79,25 @@ def main() -> None:
         collate_fn=engine_collate_fn,
     )
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+
+    device = resolve_device(cfg["training"].get("device", "auto"))
+
     print(f"Using device: {device}")
     model = build_model(cfg).to(device)
     print('Model built :', model)
 
-    optimizer = torch.optim.AdamW(
-        model.parameters(),
-        lr=1e-3,
-        weight_decay=1e-4,
+    optimizer = build_optimizer(model, cfg["training"]["optimizer"])
+    scheduler = build_scheduler(
+        optimizer,
+        cfg["training"].get("scheduler"),
     )
-
+#   optimizer = torch.optim.AdamW(
+#        model.parameters(),
+#        lr=1e-3,
+#        weight_decay=1e-4,
+#    )
+    from hi_extrapolation_model.  import build_writer
+    writer = build_writer(cfg["training"].get("tensorboard"))
     trainer = Trainer(
         model=model,
         optimizer=optimizer,
@@ -102,26 +113,18 @@ def main() -> None:
             monitor_mode="min",
         ),
     )
-
+    
     # 8. Lancer l'entraînement
     trainer.fit(
         train_loader,
         valid_loader,
     )
-        
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
     
     
     return 0
 
+
+if __name__ == "__main__":
+    main()
+    print('END OF TRAINING')
 

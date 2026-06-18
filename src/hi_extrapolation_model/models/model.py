@@ -55,6 +55,7 @@ class ModelTest(nn.Module):
             x_full,
             lengths=lengths,
             mask=mask,
+            debug=debug,
         )
 
         # 2) Concaténation avec x_context

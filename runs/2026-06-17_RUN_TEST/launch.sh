@@ -19,10 +19,13 @@ echo "------------------------------------"
 echo "Script dir: $SCRIPT_DIR"
 echo "Project root: $PROJECT_ROOT"
 
+export SCRIPT_DIR
+export DATA_ROOT
+export PROJECT_ROOT
 
 cd "$PROJECT_ROOT" || exit 1
 source .venv/bin/activate
 
-python scripts/train.py \
+python "$PROJECT_ROOT/src/hi_extrapolation_model/cli/train.py" \
   --data_dir "$DATA_ROOT" \
   --parent_exp_file "$SCRIPT_DIR"
