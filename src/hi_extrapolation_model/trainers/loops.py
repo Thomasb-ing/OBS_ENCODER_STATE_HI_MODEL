@@ -41,16 +41,33 @@ def train_one_epoch(model, loader, optimizer, loss_fn, metric_fns, device, grad_
 
 
 @torch.no_grad()
-def evaluate_one_epoch(model, loader, loss_fn, metric_fns, device):
+def evaluate_one_epoch(model, loader, loss_fn, metric_fns, device,debug=False):
     model.eval()
 
     running = EpochTracker(metric_names=list(metric_fns.keys()))
-
+    
     for batch in loader:
         batch = move_batch_to_device(batch, device)
-
+        if debug:
+            lengths = batch["mask"].sum(dim=1)
+            print("\n=== DEBUG evaluate_one_epoch ===")
+            print("x_full.shape:", batch["x_full"].shape)
+            print("x_full.device:", batch["x_full"].device)
+            print("mask.shape:", batch["mask"].shape)
+            print("mask.device:", batch["mask"].device)
+            print("mask dtype:", batch["mask"].dtype)
+            print("mask unique:", torch.unique(batch["mask"]))
+            print("lengths:", lengths)
+            print("lengths dtype:", lengths.dtype)
+            print("lengths device:", lengths.device)
+            print("lengths min:", lengths.min().item())
+            print("lengths max:", lengths.max().item())
+            print("bad idx:", torch.where(lengths <= 0)[0])
+            print("number bad:", (lengths <= 0).sum().item())
+            
         outputs = model(
-            batch
+            batch,
+            debug=debug,
         )["preds"]
 
         loss = loss_fn(outputs, batch["y"], batch["mask"])
