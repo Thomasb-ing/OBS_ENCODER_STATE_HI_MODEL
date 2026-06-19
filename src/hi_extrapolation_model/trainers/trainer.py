@@ -27,6 +27,7 @@ class Trainer:
         scheduler=None,
         writer=None,
         checkpoint_dir=None,
+        early_stopping=None,
         config: TrainerConfig | None = None,
     ):
         self.model = model
@@ -37,7 +38,7 @@ class Trainer:
         self.writer = writer
         self.checkpoint_dir = checkpoint_dir
         self.config = config or TrainerConfig(epochs=1)
-
+        self.early_stopping = early_stopping
         self.device = self.config.device
         self.model.to(self.device)
 
@@ -87,6 +88,14 @@ class Trainer:
                 self._log_epoch("val", val_logs, epoch)
                 self._maybe_save_best(epoch, val_logs)
 
+            #CALLBACKS
+            if self.early_stopping is not None:
+                should_stop = self.early_stopping.step(val_logs)
+
+                if should_stop:
+                    print(f"Early stopping at epoch {epoch}")
+                    break
+            
             if self.scheduler is not None:
                 if val_logs is not None:
                     try:

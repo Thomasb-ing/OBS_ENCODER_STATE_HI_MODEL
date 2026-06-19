@@ -172,6 +172,7 @@ training:
     tbptt_chunk_len: null
 
   early_stopping:
+    type: basic  # warmup / relative_delta
     enabled: true
     patience: 3 # ca dépend du nombre de validation steps par epochs
     min_delta: 1e-4

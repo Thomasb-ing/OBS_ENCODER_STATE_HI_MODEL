@@ -55,3 +55,13 @@ def build_scheduler(optimizer: torch.optim.Optimizer, cfg: dict) -> torch.optim.
     return scheduler_cls(optimizer, **scheduler_kwargs)
 
 
+def build_early_stopping(cfg: dict | None, trainer_cfg: TrainerConfig):
+    if not cfg or not cfg.get("enabled", False):
+        return None
+
+    return EarlyStopping(
+        monitor=trainer_cfg.monitor,
+        mode=trainer_cfg.monitor_mode,
+        patience=cfg["patience"],
+        min_delta=cfg.get("min_delta", 0.0),
+    )
