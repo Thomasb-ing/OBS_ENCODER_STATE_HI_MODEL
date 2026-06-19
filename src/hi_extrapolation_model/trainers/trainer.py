@@ -10,7 +10,7 @@ class TrainerConfig:
     log_every: int = 10
     validate_every: int = 1
     save_best_only: bool = True
-    monitor: str = "val_loss"
+    monitor: str = "loss"                                # désigne une clé des logs de validation, par exemple "loss" ou "accuracy"
     monitor_mode: str = "min"
     use_tbptt: bool = False
     tbptt_chunk_len: int | None = None
@@ -89,9 +89,8 @@ class Trainer:
                 self._maybe_save_best(epoch, val_logs)
 
             #CALLBACKS
-            if self.early_stopping is not None:
+            if val_logs is not None and self.early_stopping is not None:
                 should_stop = self.early_stopping.step(val_logs)
-
                 if should_stop:
                     print(f"Early stopping at epoch {epoch}")
                     break
@@ -99,7 +98,7 @@ class Trainer:
             if self.scheduler is not None:
                 if val_logs is not None:
                     try:
-                        self.scheduler.step(val_logs["loss"])
+                        self.scheduler.step(val_logs[self.config.monitor])   # self.config.monitor = loss
                     except TypeError:
                         self.scheduler.step()
                 else:

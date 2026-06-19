@@ -1,0 +1,99 @@
+import torch
+
+from hi_extrapolation_model.trainers.factories import (
+    build_early_stopping,
+    build_optimizer,
+    build_scheduler,
+)
+from hi_extrapolation_model.trainers.trainer import TrainerConfig
+
+
+def test_build_optimizer_accepts_yaml_name_params_style():
+    model = torch.nn.Linear(2, 1)
+
+    optimizer = build_optimizer(
+        model,
+        {
+            "name": "adamw",
+            "params": {
+                "lr": "1e-3",
+                "weight_decay": "1e-4",
+            },
+        },
+    )
+
+    assert isinstance(optimizer, torch.optim.AdamW)
+    assert optimizer.param_groups[0]["lr"] == 1e-3
+    assert optimizer.param_groups[0]["weight_decay"] == 1e-4
+
+
+def test_build_optimizer_keeps_flat_type_style_compatible():
+    model = torch.nn.Linear(2, 1)
+
+    optimizer = build_optimizer(
+        model,
+        {
+            "type": "SGD",
+            "lr": 0.1,
+            "momentum": 0.9,
+        },
+    )
+
+    assert isinstance(optimizer, torch.optim.SGD)
+    assert optimizer.param_groups[0]["lr"] == 0.1
+    assert optimizer.param_groups[0]["momentum"] == 0.9
+
+
+def test_build_scheduler_accepts_yaml_name_params_style():
+    model = torch.nn.Linear(2, 1)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+
+    scheduler = build_scheduler(
+        optimizer,
+        {
+            "enabled": True,
+            "name": "reduce_on_plateau",
+            "monitor": "loss",
+            "interval": "epoch",
+            "params": {
+                "mode": "min",
+                "factor": 0.5,
+                "patience": 2,
+                "min_lr": "1e-6",
+            },
+        },
+    )
+
+    assert isinstance(scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau)
+    assert scheduler.factor == 0.5
+    assert scheduler.patience == 2
+    assert scheduler.min_lrs == [1e-6]
+
+
+def test_build_scheduler_returns_none_when_disabled():
+    model = torch.nn.Linear(2, 1)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+
+    assert build_scheduler(optimizer, {"enabled": False}) is None
+
+
+def test_build_early_stopping_uses_trainer_monitor_and_casts_min_delta():
+    trainer_cfg = TrainerConfig(
+        epochs=10,
+        monitor="loss",
+        monitor_mode="min",
+    )
+
+    callback = build_early_stopping(
+        {
+            "enabled": True,
+            "patience": 3,
+            "min_delta": "1e-4",
+        },
+        trainer_cfg,
+    )
+
+    assert callback.monitor == "loss"
+    assert callback.mode == "min"
+    assert callback.patience == 3
+    assert callback.min_delta == 1e-4

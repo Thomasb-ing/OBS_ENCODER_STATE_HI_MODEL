@@ -86,34 +86,45 @@ def main() -> None:
     model = build_model(cfg).to(device)
     print('Model built :', model)
 
+    from hi_extrapolation_model.trainers.factories import build_optimizer, build_scheduler,build_early_stopping
+
+    trainer_cfg = TrainerConfig(
+        epochs=cfg["training"]["epochs"],
+        device=device,
+        validate_every=cfg["training"]["trainer"]["validate_every"],
+        monitor=cfg["training"]["trainer"].get("monitor", "loss"),
+        monitor_mode=cfg["training"]["trainer"].get("monitor_mode", "min"),
+    )
+
+
     optimizer = build_optimizer(model, cfg["training"]["optimizer"])
+    
     scheduler = build_scheduler(
         optimizer,
         cfg["training"].get("scheduler"),
     )
-#   optimizer = torch.optim.AdamW(
-#        model.parameters(),
-#        lr=1e-3,
-#        weight_decay=1e-4,
-#    )
-    from hi_extrapolation_model.  import build_writer
-    writer = build_writer(cfg["training"].get("tensorboard"))
+
+    early_stopping = build_early_stopping(
+        cfg["training"].get("early_stopping"),
+        trainer_cfg,
+    )
+
+    # from hi_extrapolation_model.trainers.factories  import build_writer
+
+    # writer = build_writer(cfg["training"].get("tensorboard"))
+    
+    
     trainer = Trainer(
         model=model,
         optimizer=optimizer,
         loss_fn=model.masked_mse_loss,
-        scheduler=None,
+        scheduler=scheduler,
         writer=None,
-        config=TrainerConfig(
-            epochs=cfg["training"]["epochs"],
-            device=device, # mps pour mac
-            validate_every=cfg["training"]["validate_every"],
-            monitor="loss",
-
-            monitor_mode="min",
-        ),
+        early_stopping=early_stopping,
+        config=trainer_cfg,
     )
     
+
     # 8. Lancer l'entraînement
     trainer.fit(
         train_loader,

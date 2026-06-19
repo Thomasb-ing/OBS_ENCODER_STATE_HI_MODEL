@@ -1,9 +1,59 @@
 
 import torch
 
+from .callbacks import EarlyStopping
+from .trainer import TrainerConfig
+
+
+OPTIMIZER_ALIASES = {
+    "adam": "Adam",
+    "adamw": "AdamW",
+    "sgd": "SGD",
+    "rmsprop": "RMSprop",
+}
+
+
+SCHEDULER_ALIASES = {
+    "step_lr": "StepLR",
+    "exponential_lr": "ExponentialLR",
+    "cosine": "CosineAnnealingLR",
+    "cosine_annealing": "CosineAnnealingLR",
+    "reduce_on_plateau": "ReduceLROnPlateau",
+}
+
+
+def _canonical_name(name: str, aliases: dict[str, str]) -> str:
+    return aliases.get(name.lower(), name)
+
+
+def _coerce_config_value(value):
+    if isinstance(value, str):
+        try:
+            return float(value)
+        except ValueError:
+            return value
+    return value
+
+
+def _get_params(cfg: dict, excluded_keys: set[str]) -> dict:
+    if "params" in cfg:
+        return {
+            key: _coerce_config_value(value)
+            for key, value in cfg["params"].items()
+        }
+
+    return {
+        key: _coerce_config_value(value)
+        for key, value in cfg.items()
+        if key not in excluded_keys
+    }
+
 
 def build_optimizer(model: torch.nn.Module, cfg: dict) -> torch.optim.Optimizer:
-    optimizer_name = cfg.get("type", "AdamW")
+    optimizer_name = _canonical_name(
+        cfg.get("type") or cfg.get("name", "AdamW"),
+        OPTIMIZER_ALIASES,
+    )
 
     if not hasattr(torch.optim, optimizer_name):
         raise ValueError(
@@ -13,10 +63,7 @@ def build_optimizer(model: torch.nn.Module, cfg: dict) -> torch.optim.Optimizer:
 
     optimizer_cls = getattr(torch.optim, optimizer_name)
 
-    optimizer_kwargs = {
-        k: v for k, v in cfg.items()
-        if k != "type"
-    }
+    optimizer_kwargs = _get_params(cfg, excluded_keys={"type", "name", "params"})
 
     return optimizer_cls(
         model.parameters(),
@@ -36,22 +83,26 @@ def build_scheduler(optimizer: torch.optim.Optimizer, cfg: dict) -> torch.optim.
     Returns:
         torch.optim.lr_scheduler._LRScheduler: The constructed learning rate scheduler.
     """
-    scheduler_type = cfg.get("type", "StepLR")
+    if not cfg or not cfg.get("enabled", False):
+        return None
+    
+    scheduler_type = _canonical_name(
+        cfg.get("type") or cfg.get("name", "StepLR"),
+        SCHEDULER_ALIASES,
+    )
     if not hasattr(torch.optim.lr_scheduler, scheduler_type):
         raise ValueError(
             f"Unsupported scheduler type: {scheduler_type}. "
             f"Available examples: StepLR, ExponentialLR, CosineAnnealingLR."
         )
-    
-    step_size = cfg.get("step_size", 10)
-    gamma = cfg.get("gamma", 0.1)
 
     scheduler_cls = getattr(torch.optim.lr_scheduler, scheduler_type)
 
-    scheduler_kwargs = {
-        k: v for k, v in cfg.items()
-        if k != "type"
-    }
+    scheduler_kwargs = _get_params(
+        cfg,
+        excluded_keys={"enabled", "type", "name", "params", "monitor", "interval"},
+    )
+    
     return scheduler_cls(optimizer, **scheduler_kwargs)
 
 
@@ -63,5 +114,5 @@ def build_early_stopping(cfg: dict | None, trainer_cfg: TrainerConfig):
         monitor=trainer_cfg.monitor,
         mode=trainer_cfg.monitor_mode,
         patience=cfg["patience"],
-        min_delta=cfg.get("min_delta", 0.0),
+        min_delta=_coerce_config_value(cfg.get("min_delta", 0.0)),
     )

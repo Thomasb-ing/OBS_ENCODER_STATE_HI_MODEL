@@ -10,7 +10,7 @@ from hi_extrapolation_model.trainers.trainer import Trainer, TrainerConfig
 from hi_extrapolation_model.dataset.collate import engine_collate_fn
 
 
-CONFIG_PATH = r"C:\SafApp\WORK\OBS_ENCODER_STATE_HI_model\tests\fixtures\config_model_test.yaml"
+CONFIG_PATH = Path(__file__).parents[1] / "fixtures" / "config_model_test.yaml"
 
 
 def _load_cfg():
