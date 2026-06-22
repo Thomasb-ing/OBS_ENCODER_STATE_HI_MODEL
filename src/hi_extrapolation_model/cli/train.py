@@ -15,13 +15,12 @@ import numpy as np
 import torch
 import yaml
 from torch.utils.tensorboard import SummaryWriter
-from torch.utils.data import DataLoader
 
 
 from hi_extrapolation_model.utils.config_utils import load_yaml
 from hi_extrapolation_model.dataset.pipeline import preprocess_fleet_frames
 from hi_extrapolation_model.dataset.engine_dataset import EngineDataset
-from hi_extrapolation_model.dataset.collate import engine_collate_fn
+from hi_extrapolation_model.dataset.factories import build_dataloader
 from hi_extrapolation_model.models.factories import build_model
 from hi_extrapolation_model.trainers.trainer import Trainer, TrainerConfig
 from hi_extrapolation_model.utils.device_utils import resolve_device
@@ -58,26 +57,9 @@ def main() -> None:
     print('***')
     print('Datasets construits')
 
-    train_loader = DataLoader(
-        train_dataset,
-        batch_size=cfg["training"]["batch_size"],
-        shuffle=True,
-        collate_fn=engine_collate_fn,
-    )
-
-    valid_loader = DataLoader(
-        valid_dataset,
-        batch_size=cfg["training"]["batch_size"],
-        shuffle=False,
-        collate_fn=engine_collate_fn,
-    )
-
-    test_loader = DataLoader(
-        test_dataset,
-        batch_size=cfg["training"]["batch_size"],
-        shuffle=False,
-        collate_fn=engine_collate_fn,
-    )
+    train_loader = build_dataloader(train_dataset, cfg["training"], split="train")
+    valid_loader = build_dataloader(valid_dataset, cfg["training"], split="valid")
+    test_loader = build_dataloader(test_dataset, cfg["training"], split="test")
 
 
     device = resolve_device(cfg["training"].get("device", "auto"))
@@ -88,12 +70,18 @@ def main() -> None:
 
     from hi_extrapolation_model.trainers.factories import build_optimizer, build_scheduler,build_early_stopping
 
+    benchmark_cfg = cfg["training"].get("benchmark", {})
     trainer_cfg = TrainerConfig(
         epochs=cfg["training"]["epochs"],
         device=device,
         validate_every=cfg["training"]["trainer"]["validate_every"],
         monitor=cfg["training"]["trainer"].get("monitor", "loss"),
         monitor_mode=cfg["training"]["trainer"].get("monitor_mode", "min"),
+        benchmark_enabled=benchmark_cfg.get("enabled", False),
+        benchmark_log_path=benchmark_cfg.get(
+            "log_path",
+            str(Path(cfg["paths"]["logs_dir"]) / "benchmark_epochs.csv"),
+        ),
     )
 
 

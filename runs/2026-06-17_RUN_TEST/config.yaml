@@ -136,6 +136,11 @@ training:
   batch_size: 64
   device: auto   # auto | cpu | cuda | mps
 
+  bucketing:
+    enabled: true
+    batches_per_bucket: 20
+    drop_last: false
+
   optimizer:
     type: adamw
     params:

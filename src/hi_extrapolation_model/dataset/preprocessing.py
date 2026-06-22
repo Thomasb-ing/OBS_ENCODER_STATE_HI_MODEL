@@ -2,6 +2,8 @@
 
 import pandas as pd
 import numpy as np
+from contextlib import nullcontext
+from pandas.api.types import is_numeric_dtype
 
 
 def sort_engine_dataframe(df, sort_by=None):
@@ -64,6 +66,75 @@ def select_and_convert_engine_df_to_arrays(df, cfg):
         "y": y,
         "length": len(df),
     }
+
+
+def _numeric_columns_are_compatible(df, columns, target_dtype):
+    for col in columns:
+        if not is_numeric_dtype(df[col]):
+            return False
+        if str(df[col].dtype) != str(target_dtype):
+            return False
+    return True
+
+
+def _convert_numeric_columns(df, numeric_columns, target_dtype, limit):
+    if _numeric_columns_are_compatible(df, numeric_columns, target_dtype):
+        return df
+
+    for col in numeric_columns:
+        if is_numeric_dtype(df[col]):
+            s = df[col]
+        else:
+            s = pd.to_numeric(df[col], errors="coerce")
+        s = s.clip(-limit, limit)
+        if str(s.dtype) != str(target_dtype):
+            s = s.astype(target_dtype)
+        df[col] = s
+    return df
+
+
+def preprocess_single_engine_dataframe(df, cfg):
+    profiler = cfg.get("_dataset_build_profiler")
+    engine_id = str(cfg.get("_current_engine_id", ""))
+
+    def measure(step, n_rows=None):
+        if profiler is None:
+            return nullcontext()
+        return profiler.measure(step, n_items=1, n_rows=n_rows, detail=engine_id)
+
+    with measure("preprocess_sort_values", n_rows=len(df)):
+        df = sort_engine_dataframe(df, sort_by=cfg['preprocessing'].get('sort_by'))
+
+    columns_to_keep = list(dict.fromkeys(
+        cfg['features']['all_features']
+        + cfg['features'].get('predict_features', [])
+        + cfg['preprocessing']['features']
+    ))
+    with measure("preprocess_select_columns", n_rows=len(df)):
+        if not set(columns_to_keep).issubset(df.columns):
+            missing_cols = set(columns_to_keep) - set(df.columns)
+            raise ValueError(f"Missing columns in DataFrame: {missing_cols}")
+        df = df[columns_to_keep]
+    with measure("preprocess_dropna_initial", n_rows=len(df)):
+        df = df.dropna()
+
+    limit = 10e20
+    numeric_columns = list(dict.fromkeys(
+        cfg['features']['all_features']
+        + cfg['features'].get('predict_features', [])
+    ))
+    with measure("preprocess_numeric_to_float", n_rows=len(df)):
+        df = _convert_numeric_columns(
+            df,
+            numeric_columns=numeric_columns,
+            target_dtype=cfg['preprocessing']['type_col_all_feature'],
+            limit=limit,
+        )
+
+    with measure("preprocess_dropna_final", n_rows=len(df)):
+        df = df.dropna()
+
+    return df
 
 
 

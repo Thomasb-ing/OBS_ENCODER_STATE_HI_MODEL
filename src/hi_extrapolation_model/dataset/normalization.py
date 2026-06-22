@@ -5,10 +5,9 @@
 from __future__ import annotations
 
 import pickle
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
+import numpy as np
 import pandas as pd
 
 
@@ -22,14 +21,20 @@ class FleetStandardizer:
     def fit(self, fleet_dict, columns):
         self.columns = columns
 
-        concat_df = pd.concat(
-            [df[columns] for df in fleet_dict.values()],
-            axis=0,
-            ignore_index=True
-        )
-        
-        self.mean_ = concat_df.mean()
-        self.std_ = concat_df.std().replace(0.0, 1.0)
+        sum_ = pd.Series(0.0, index=columns, dtype="float64")
+        sum_sq = pd.Series(0.0, index=columns, dtype="float64")
+        count = pd.Series(0, index=columns, dtype="int64")
+
+        for df in fleet_dict.values():
+            values = df[columns].astype("float64")
+            sum_ += values.sum(axis=0, skipna=True)
+            sum_sq += (values * values).sum(axis=0, skipna=True)
+            count += values.count(axis=0)
+
+        self.mean_ = sum_ / count
+        variance = (sum_sq - (sum_ * sum_ / count)) / (count - 1)
+        variance = variance.clip(lower=0.0)
+        self.std_ = pd.Series(np.sqrt(variance), index=columns).replace(0.0, 1.0)
         self.is_fitted = True
         return self
 

@@ -4,6 +4,53 @@ import time
 from .utils import EpochTracker, move_batch_to_device
 
 
+def _sync_if_needed(device):
+    device = torch.device(device)
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+
+
+def _update_padding_stats(stats, batch):
+    lengths = batch.get("lengths")
+    if lengths is None:
+        mask = batch.get("mask")
+        if mask is None:
+            return
+        lengths = mask.sum(dim=1)
+
+    batch_size = int(lengths.numel())
+    max_length = int(lengths.max().item())
+    valid_steps = int(lengths.sum().item())
+    padded_shape_steps = batch_size * max_length
+
+    stats["n_batches"] += 1
+    stats["valid_steps"] += valid_steps
+    stats["padded_shape_steps"] += padded_shape_steps
+    stats["padded_steps"] += padded_shape_steps - valid_steps
+
+
+def _finalize_timing_logs(logs, timings, padding_stats, epoch_time_sec=None):
+    logs.update(
+        {
+            "time_data_sec": timings["data"],
+            "time_device_sec": timings["device"],
+            "time_forward_sec": timings["forward"],
+            "time_backward_sec": timings["backward"],
+            "time_optimizer_sec": timings["optimizer"],
+            "time_epoch_sec": epoch_time_sec if epoch_time_sec is not None else sum(timings.values()),
+            "n_batches": padding_stats["n_batches"],
+            "valid_steps": padding_stats["valid_steps"],
+            "padded_steps": padding_stats["padded_steps"],
+            "padded_shape_steps": padding_stats["padded_shape_steps"],
+            "padding_ratio": (
+                padding_stats["padded_steps"] / padding_stats["padded_shape_steps"]
+                if padding_stats["padded_shape_steps"] > 0
+                else 0.0
+            ),
+        }
+    )
+    return logs
+
 
 def train_one_epoch(model, loader, optimizer, loss_fn, metric_fns, device, grad_clip_norm=None):
     model.train()
@@ -299,3 +346,69 @@ def train_one_epoch_tbptt(
                     running.update(metric_name, float(metric_value), n=n_valid)
 
     return running.compute()
+
+
+def train_one_epoch_timed(model, loader, optimizer, loss_fn, metric_fns, device, grad_clip_norm=None):
+    model.train()
+
+    running = EpochTracker(metric_names=list(metric_fns.keys()))
+    timings = {
+        "data": 0.0,
+        "device": 0.0,
+        "forward": 0.0,
+        "backward": 0.0,
+        "optimizer": 0.0,
+    }
+    padding_stats = {
+        "n_batches": 0,
+        "valid_steps": 0,
+        "padded_steps": 0,
+        "padded_shape_steps": 0,
+    }
+
+    epoch_start = time.perf_counter()
+    end_prev = epoch_start
+
+    for batch_idx, batch in enumerate(loader):
+        t0 = time.perf_counter()
+        timings["data"] += t0 - end_prev
+
+        batch = move_batch_to_device(batch, device)
+        _sync_if_needed(device)
+        t1 = time.perf_counter()
+        timings["device"] += t1 - t0
+
+        optimizer.zero_grad()
+
+        outputs = model(batch)["preds"]
+        _sync_if_needed(device)
+        t2 = time.perf_counter()
+        timings["forward"] += t2 - t1
+
+        loss = loss_fn(outputs, batch["y"], batch["mask"])
+        loss.backward()
+
+        if grad_clip_norm is not None:
+            torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip_norm)
+
+        _sync_if_needed(device)
+        t3 = time.perf_counter()
+        timings["backward"] += t3 - t2
+
+        optimizer.step()
+        _sync_if_needed(device)
+        t4 = time.perf_counter()
+        timings["optimizer"] += t4 - t3
+
+        with torch.no_grad():
+            running.update("loss", loss.item(), n=batch["x_full"].size(0))
+            _update_padding_stats(padding_stats, batch)
+
+            for metric_name, metric_fn in metric_fns.items():
+                metric_value = metric_fn(outputs, batch["y"], batch["mask"])
+                running.update(metric_name, float(metric_value), n=batch["x_full"].size(0))
+
+        end_prev = time.perf_counter()
+
+    epoch_time_sec = time.perf_counter() - epoch_start
+    return _finalize_timing_logs(running.compute(), timings, padding_stats, epoch_time_sec)

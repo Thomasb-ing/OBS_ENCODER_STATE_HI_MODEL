@@ -1,5 +1,7 @@
+import csv
+from pathlib import Path
 from dataclasses import dataclass
-from .loops import train_one_epoch,train_one_epoch_tbptt,train_one_epoch_debug_time, evaluate_one_epoch
+from .loops import train_one_epoch,train_one_epoch_tbptt,train_one_epoch_debug_time, train_one_epoch_timed, evaluate_one_epoch
 from .utils import save_checkpoint
 
 @dataclass
@@ -16,6 +18,8 @@ class TrainerConfig:
     tbptt_chunk_len: int | None = None
     early_stopping_patience: int | None = None
     early_stopping_min_delta: float = 0.0
+    benchmark_enabled: bool = False
+    benchmark_log_path: str | None = None
 
 class Trainer:
     def __init__(
@@ -61,6 +65,16 @@ class Trainer:
                 chunk_len=self.config.tbptt_chunk_len,
                 grad_clip_norm=self.config.grad_clip_norm,
                 )
+            elif self.config.benchmark_enabled:
+                train_logs = train_one_epoch_timed(
+                    model=self.model,
+                    loader=train_loader,
+                    optimizer=self.optimizer,
+                    loss_fn=self.loss_fn,
+                    metric_fns=self.metric_fns,
+                    device=self.device,
+                    grad_clip_norm=self.config.grad_clip_norm,
+                )
             else:
                 train_logs = train_one_epoch(
                     model=self.model,
@@ -74,6 +88,7 @@ class Trainer:
 
             self.history["train_loss"].append(train_logs["loss"])
             self._log_epoch("train", train_logs, epoch)
+            self._maybe_write_benchmark_row(epoch, train_logs)
 
             val_logs = None
             if val_loader is not None and epoch % self.config.validate_every == 0:
@@ -144,3 +159,33 @@ class Trainer:
                 epoch=epoch,
                 path=f"{self.checkpoint_dir}/best.pt",
             )
+
+    def _maybe_write_benchmark_row(self, epoch, train_logs):
+        if not self.config.benchmark_enabled or self.config.benchmark_log_path is None:
+            return
+
+        path = Path(self.config.benchmark_log_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        row = {
+            "epoch": epoch,
+            "train_loss": train_logs.get("loss"),
+            "time_data_sec": train_logs.get("time_data_sec"),
+            "time_device_sec": train_logs.get("time_device_sec"),
+            "time_forward_sec": train_logs.get("time_forward_sec"),
+            "time_backward_sec": train_logs.get("time_backward_sec"),
+            "time_optimizer_sec": train_logs.get("time_optimizer_sec"),
+            "time_epoch_sec": train_logs.get("time_epoch_sec"),
+            "n_batches": train_logs.get("n_batches"),
+            "valid_steps": train_logs.get("valid_steps"),
+            "padded_steps": train_logs.get("padded_steps"),
+            "padded_shape_steps": train_logs.get("padded_shape_steps"),
+            "padding_ratio": train_logs.get("padding_ratio"),
+        }
+
+        write_header = not path.exists()
+        with path.open("a", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=list(row.keys()))
+            if write_header:
+                writer.writeheader()
+            writer.writerow(row)

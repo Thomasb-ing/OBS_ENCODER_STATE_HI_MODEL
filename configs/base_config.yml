@@ -131,3 +131,7 @@ training:
 normalization:
   apply: true
   PATH_norm: configs/runs/metadata_normalizer.pkl
+
+dataset_build_profile:
+  enabled: false
+  path: configs/runs/dataset_build_profile.csv
