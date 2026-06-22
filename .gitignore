@@ -7,4 +7,5 @@
 *.pkl
 *.xlsx
 *.csv
-*/runs
+runs/
+src/obs_encoder_state_hi_model.egg-info/
