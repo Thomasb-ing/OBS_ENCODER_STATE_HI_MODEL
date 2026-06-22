@@ -55,10 +55,13 @@ def test_model_component_dimensions():
 
     # Head
     linear_layers = [m for m in model.head.net if isinstance(m, torch.nn.Linear)]
+    assert len(linear_layers) == 3
     assert linear_layers[0].in_features == 146
     assert linear_layers[0].out_features == 64
     assert linear_layers[1].in_features == 64
-    assert linear_layers[1].out_features == 4
+    assert linear_layers[1].out_features == 64
+    assert linear_layers[2].in_features == 64
+    assert linear_layers[2].out_features == 4
 
 
 def test_model_forward_output_shapes():
