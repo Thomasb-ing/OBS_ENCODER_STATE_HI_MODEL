@@ -65,7 +65,7 @@ def select_and_convert_engine_df_to_arrays(df, cfg):
         "x_full": x_full,
         "x_context": x_context,
         "y": y,
-        "length": len(df),
+        "length": len(y),
     }
 
 
