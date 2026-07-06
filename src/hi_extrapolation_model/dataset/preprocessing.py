@@ -56,9 +56,10 @@ def select_and_convert_engine_df_to_arrays(df, cfg):
     context_features = features_cfg["context_features"]
     predict_features = features_cfg["predict_features"]
 
-    x_full = df[full_features].to_numpy(dtype=np.float32)
-    x_context = df[context_features].to_numpy(dtype=np.float32)
-    y = df[predict_features].to_numpy(dtype=np.float32)
+    # on pense a faire le slice pour bien avoir Z_i=backbone(Z_{i-1},X_i) puis head(Z_i,U_{i+1})=Y_{i+1} donc on décale de 1 les features contextuelles et les features à prédire
+    x_full = df[full_features].to_numpy(dtype=np.float32)[:-1]
+    x_context = df[context_features].to_numpy(dtype=np.float32)[1:]
+    y = df[predict_features].to_numpy(dtype=np.float32)[1:]
 
     return {
         "x_full": x_full,
