@@ -30,14 +30,14 @@ from hi_extrapolation_model.trainers.factories import build_optimizer,build_sche
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--data_dir", type=Path, required=True)
-    parser.add_argument("--parent_exp_file", type=Path, required=True)
+    parser.add_argument("--parent_exp_dir", type=Path, required=True)
 
     args = parser.parse_args()
-    cfg = OmegaConf.load(str(args.parent_exp_file)+"/config.yaml")
+    cfg = OmegaConf.load(str(args.parent_exp_dir)+"/config.yaml")
     cfg = OmegaConf.to_container(cfg, resolve=True)
-#    cfg = load_yaml(str(args.parent_exp_file)+"/config.yaml")
-    print(f"Configuration loaded from {args.parent_exp_file}/config.yaml")
-    
+#    cfg = load_yaml(str(args.parent_exp_dir)+"/config.yaml")
+    print(f"Configuration loaded from {args.parent_exp_dir}/config.yaml")
+
     print('Chargement du dict de fleet')
     fleet_dict = pickle.load(open(cfg["fleet_no_process"]["fleet"],'rb'))
     print(f"Fleet dict loaded from {cfg['fleet_no_process']['fleet']}")
