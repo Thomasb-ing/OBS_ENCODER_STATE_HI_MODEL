@@ -61,7 +61,7 @@ def train_one_epoch(model, loader, optimizer, loss_fn, metric_fns, device, grad_
     for batch_idx,batch in enumerate(loader):
         batch = move_batch_to_device(batch, device)
 
-        optimizer.zero_grad()
+        optimizer.zero_grad(set_to_none=True)
 
         outputs = model(batch    # dans le batch y a "x_full","x_context","lengths","mask"
         )["preds"]
@@ -163,7 +163,7 @@ def train_one_epoch_debug_time(
         t1 = time.perf_counter()
         t_device += t1 - t0
 
-        optimizer.zero_grad()
+        optimizer.zero_grad(set_to_none=True)
 
         outputs = model(batch)["preds"]
         t2 = time.perf_counter()
@@ -242,7 +242,7 @@ def train_one_epoch_tbptt(model, loader, optimizer, loss_fn, metric_fns, device,
     for batch in loader:
         batch = move_batch_to_device(batch, device)
 
-        optimizer.zero_grad()
+        optimizer.zero_grad(set_to_none=True)
 
         outputs = model(batch,state=state, return_state=True     # dans le batch y a "x_full","x_context","lengths","mask"
         )["preds"]
@@ -378,7 +378,7 @@ def train_one_epoch_timed(model, loader, optimizer, loss_fn, metric_fns, device,
         t1 = time.perf_counter()
         timings["device"] += t1 - t0
 
-        optimizer.zero_grad()
+        optimizer.zero_grad(set_to_none=True)
 
         outputs = model(batch)["preds"]
         _sync_if_needed(device)
