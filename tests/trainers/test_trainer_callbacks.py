@@ -1,3 +1,4 @@
+import pytest
 import torch
 
 from hi_extrapolation_model.trainers.callbacks import EarlyStopping
@@ -79,3 +80,70 @@ def test_trainer_does_not_call_early_stopping_without_validation(monkeypatch):
 
     assert len(history["train_loss"]) == 3
     assert history["val_loss"] == []
+
+
+def test_trainer_steps_step_lr_without_validation_metric():
+    model = torch.nn.Linear(1, 1)
+    optimizer = torch.optim.SGD(model.parameters(), lr=1.0)
+    scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=1, gamma=0.1)
+
+    trainer = Trainer(
+        model=model,
+        optimizer=optimizer,
+        loss_fn=lambda preds, targets, mask: torch.tensor(0.0),
+        scheduler=scheduler,
+        config=TrainerConfig(epochs=1, device="cpu", monitor="loss"),
+    )
+
+    optimizer.step()
+    trainer._step_scheduler({"loss": 0.5})
+    optimizer.step()
+    trainer._step_scheduler({"loss": 0.4})
+
+    assert optimizer.param_groups[0]["lr"] == pytest.approx(0.01)
+
+
+def test_trainer_steps_cosine_scheduler_without_validation_metric():
+    model = torch.nn.Linear(1, 1)
+    optimizer = torch.optim.SGD(model.parameters(), lr=1.0)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=4)
+
+    trainer = Trainer(
+        model=model,
+        optimizer=optimizer,
+        loss_fn=lambda preds, targets, mask: torch.tensor(0.0),
+        scheduler=scheduler,
+        config=TrainerConfig(epochs=1, device="cpu", monitor="loss"),
+    )
+
+    optimizer.step()
+    trainer._step_scheduler({"loss": 0.5})
+    optimizer.step()
+    trainer._step_scheduler({"loss": 0.4})
+
+    assert scheduler.last_epoch == 2
+    assert 0.0 < optimizer.param_groups[0]["lr"] < 1.0
+
+
+def test_trainer_steps_reduce_on_plateau_with_validation_metric():
+    model = torch.nn.Linear(1, 1)
+    optimizer = torch.optim.SGD(model.parameters(), lr=1.0)
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+        optimizer,
+        mode="min",
+        factor=0.5,
+        patience=0,
+    )
+
+    trainer = Trainer(
+        model=model,
+        optimizer=optimizer,
+        loss_fn=lambda preds, targets, mask: torch.tensor(0.0),
+        scheduler=scheduler,
+        config=TrainerConfig(epochs=1, device="cpu", monitor="loss"),
+    )
+
+    trainer._step_scheduler({"loss": 1.0})
+    trainer._step_scheduler({"loss": 1.1})
+
+    assert optimizer.param_groups[0]["lr"] == pytest.approx(0.5)

@@ -1,4 +1,5 @@
 import csv
+import torch
 from pathlib import Path
 from dataclasses import dataclass
 from .loops import train_one_epoch,train_one_epoch_tbptt,train_one_epoch_debug_time, train_one_epoch_timed, evaluate_one_epoch
@@ -110,14 +111,7 @@ class Trainer:
                     print(f"Early stopping at epoch {epoch}")
                     break
             
-            if self.scheduler is not None:
-                if val_logs is not None:
-                    try:
-                        self.scheduler.step(val_logs[self.config.monitor])   # self.config.monitor = loss
-                    except TypeError:
-                        self.scheduler.step()
-                else:
-                    self.scheduler.step()
+            self._step_scheduler(val_logs)
 
         return self.history
 
@@ -135,6 +129,18 @@ class Trainer:
             return
         for name, value in logs.items():
             self.writer.add_scalar(f"{split}/{name}", value, epoch)
+
+    def _step_scheduler(self, val_logs):
+        if self.scheduler is None:
+            return
+
+        if isinstance(self.scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
+            if val_logs is None:
+                return
+            self.scheduler.step(val_logs[self.config.monitor])
+            return
+
+        self.scheduler.step()
 
     def _maybe_save_best(self, epoch, val_logs):
         if self.checkpoint_dir is None:
