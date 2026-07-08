@@ -55,7 +55,7 @@ def _finalize_timing_logs(logs, timings, padding_stats, epoch_time_sec=None):
 def train_one_epoch(model, loader, optimizer, loss_fn, metric_fns, device, grad_clip_norm=None):
     model.train()
 
-    running = EpochTracker(metric_names=list(metric_fns.keys()))
+    running = EpochTracker(metric_names=list(metric_fns.keys()), device=device)
     
     
     for batch_idx,batch in enumerate(loader):
@@ -82,7 +82,7 @@ def train_one_epoch(model, loader, optimizer, loss_fn, metric_fns, device, grad_
 
             for metric_name, metric_fn in metric_fns.items():
                 metric_value = metric_fn(outputs, batch["y"], batch["mask"])
-                running.update(metric_name, float(metric_value), n=batch["x_full"].size(0))
+                running.update(metric_name, metric_value, n=batch["x_full"].size(0))
 
     return running.compute()
 
@@ -122,7 +122,7 @@ def evaluate_one_epoch(model, loader, loss_fn, metric_fns, device,debug=False):
 
         for metric_name, metric_fn in metric_fns.items():
             metric_value = metric_fn(outputs, batch["y"], batch["mask"])
-            running.update(metric_name, float(metric_value), n=batch["x_full"].size(0))
+            running.update(metric_name, metric_value, n=batch["x_full"].size(0))
 
     return running.compute()
 

@@ -11,18 +11,26 @@ def move_batch_to_device(batch, device):
 
 
 class EpochTracker:
-    def __init__(self, metric_names=None):
+    def __init__(self, metric_names=None, device=None):
         metric_names = metric_names or []
-        self.sums = {"loss": 0.0, **{name: 0.0 for name in metric_names}}
-        self.counts = {"loss": 0, **{name: 0 for name in metric_names}}
+        self.device = torch.device(device) if device is not None else None
+        names = ["loss",*metric_names]
+
+        self.sums = {name: torch.zeros((),device=self.device) for name in names}
+        self.counts = {name: torch.zeros((),device=self.device) for name in names}
 
     def update(self, name, value, n=1):
+        if not torch.is_tensor(value):
+            value = torch.tensor(value, device=self.sums[name].device)
+        else:
+            value = value.detach()
+            
         self.sums[name] += value * n
         self.counts[name] += n
 
     def compute(self):
         return {
-            name: self.sums[name] / max(self.counts[name], 1)
+            name: (self.sums[name] / self.counts[name].clamp_min(1)).item()
             for name in self.sums
         }
 
