@@ -78,11 +78,11 @@ def train_one_epoch(model, loader, optimizer, loss_fn, metric_fns, device, grad_
         
         with torch.no_grad():
             # From here we can detach() all (nothing will update the loss for optimizer)
-            running.update("loss", loss.item(), n=batch["x_full"].size(0))
+            running.update("loss", loss.detach(), n=batch["x_full"].size(0))
 
             for metric_name, metric_fn in metric_fns.items():
                 metric_value = metric_fn(outputs, batch["y"], batch["mask"])
-                running.update(metric_name, metric_value, n=batch["x_full"].size(0))
+                running.update(metric_name, metric_value, n=batch["x_full"].size(0)) # detaché dans le running.update() donc pas besoin de detach ici
 
     return running.compute()
 
@@ -186,8 +186,8 @@ def train_one_epoch_debug_time(
 
             for metric_name, metric_fn in metric_fns.items():
                 metric_value = metric_fn(outputs, batch["y"], batch["mask"])
-                if torch.is_tensor(metric_value):
-                    metric_value = metric_value.detach().item()
+                # if torch.is_tensor(metric_value):
+                #     metric_value = metric_value.detach().item()
                 running.update(metric_name, metric_value, n=batch["x_full"].size(0))
 
         n_batches += 1
@@ -263,7 +263,7 @@ def train_one_epoch_tbptt(model, loader, optimizer, loss_fn, metric_fns, device,
 
             for metric_name, metric_fn in metric_fns.items():
                 metric_value = metric_fn(outputs, batch["y"], batch["mask"])
-                running.update(metric_name, float(metric_value), n=batch["x_full"].size(0))
+                running.update(metric_name, metric_value, n=batch["x_full"].size(0))
 
     return running.compute()
 
@@ -343,7 +343,7 @@ def train_one_epoch_tbptt(
                         chunk_batch["y"],
                         chunk_batch["mask"],
                     )
-                    running.update(metric_name, float(metric_value), n=n_valid)
+                    running.update(metric_name, metric_value, n=n_valid)
 
     return running.compute()
 
@@ -406,7 +406,7 @@ def train_one_epoch_timed(model, loader, optimizer, loss_fn, metric_fns, device,
 
             for metric_name, metric_fn in metric_fns.items():
                 metric_value = metric_fn(outputs, batch["y"], batch["mask"])
-                running.update(metric_name, float(metric_value), n=batch["x_full"].size(0))
+                running.update(metric_name, metric_value, n=batch["x_full"].size(0))
 
         end_prev = time.perf_counter()
 
