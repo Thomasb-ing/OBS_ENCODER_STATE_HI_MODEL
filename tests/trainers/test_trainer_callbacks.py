@@ -22,12 +22,13 @@ def test_trainer_early_stopping_patience_counts_validation_steps(monkeypatch):
 
     model = torch.nn.Linear(1, 1)
     optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
+    early_stopping = EarlyStopping(monitor="loss", mode="min", patience=1)
 
     trainer = Trainer(
         model=model,
         optimizer=optimizer,
         loss_fn=lambda preds, targets, mask: torch.tensor(0.0),
-        early_stopping=EarlyStopping(monitor="loss", mode="min", patience=1),
+        callbacks=[early_stopping],
         config=TrainerConfig(
             epochs=5,
             device="cpu",
@@ -42,8 +43,9 @@ def test_trainer_early_stopping_patience_counts_validation_steps(monkeypatch):
     assert len(train_calls) == 4
     assert len(history["train_loss"]) == 4
     assert len(history["val_loss"]) == 2
-    assert trainer.early_stopping.num_bad_steps == 1
-    assert trainer.early_stopping.should_stop is True
+    assert early_stopping.num_bad_steps == 1
+    assert early_stopping.should_stop is True
+    assert trainer.should_stop is True
 
 
 def test_trainer_does_not_call_early_stopping_without_validation(monkeypatch):
@@ -54,7 +56,7 @@ def test_trainer_does_not_call_early_stopping_without_validation(monkeypatch):
         raise AssertionError("validation should not run")
 
     class FailingCallback:
-        def step(self, logs):
+        def on_validation_end(self, trainer, epoch, val_logs):
             raise AssertionError("early stopping should not run")
 
     monkeypatch.setattr(trainer_module, "train_one_epoch", fake_train_one_epoch)
@@ -67,7 +69,7 @@ def test_trainer_does_not_call_early_stopping_without_validation(monkeypatch):
         model=model,
         optimizer=optimizer,
         loss_fn=lambda preds, targets, mask: torch.tensor(0.0),
-        early_stopping=FailingCallback(),
+        callbacks=[FailingCallback()],
         config=TrainerConfig(
             epochs=3,
             device="cpu",

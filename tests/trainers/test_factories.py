@@ -1,10 +1,12 @@
 import torch
 
 from hi_extrapolation_model.trainers.factories import (
+    build_callbacks,
     build_early_stopping,
     build_optimizer,
     build_scheduler,
 )
+from hi_extrapolation_model.trainers.callbacks import EarlyStopping
 from hi_extrapolation_model.trainers.trainer import TrainerConfig
 
 
@@ -97,3 +99,43 @@ def test_build_early_stopping_uses_trainer_monitor_and_casts_min_delta():
     assert callback.mode == "min"
     assert callback.patience == 3
     assert callback.min_delta == 1e-4
+
+
+def test_build_callbacks_adds_early_stopping_from_training_config():
+    trainer_cfg = TrainerConfig(
+        epochs=10,
+        monitor="loss",
+        monitor_mode="min",
+    )
+
+    callbacks = build_callbacks(
+        {
+            "early_stopping": {
+                "enabled": True,
+                "patience": 3,
+                "min_delta": "1e-4",
+            },
+            "tensorboard": {
+                "enabled": False,
+            },
+        },
+        trainer_cfg,
+    )
+
+    assert len(callbacks) == 1
+    assert isinstance(callbacks[0], EarlyStopping)
+    assert callbacks[0].monitor == "loss"
+
+
+def test_build_callbacks_returns_empty_list_when_callbacks_disabled():
+    trainer_cfg = TrainerConfig(epochs=10)
+
+    callbacks = build_callbacks(
+        {
+            "early_stopping": {"enabled": False},
+            "tensorboard": {"enabled": False},
+        },
+        trainer_cfg,
+    )
+
+    assert callbacks == []

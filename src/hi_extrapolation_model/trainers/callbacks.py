@@ -1,8 +1,23 @@
 
 
 
+class Callback:
+    def on_train_begin(self, trainer):
+        pass
 
-class EarlyStopping:
+    def on_epoch_end(self, trainer, epoch, train_logs):
+        pass
+
+    def on_validation_end(self, trainer, epoch, val_logs):
+        pass
+
+    def on_train_end(self, trainer):
+        pass
+
+    def on_exception(self, trainer, exception):
+        pass
+
+class EarlyStopping(Callback):
     def __init__(
         self,
         monitor: str = "loss",
@@ -53,3 +68,33 @@ class EarlyStopping:
 
         raise ValueError(f"Unknown early stopping mode: {self.mode}")
 
+    def on_validation_end(self, trainer, epoch, val_logs):
+        should_stop = self.step(val_logs)
+        if should_stop:
+            trainer.should_stop = True
+            print(f"Early stopping at epoch {epoch}")
+
+
+
+
+class TensorBoardLogger(Callback):
+    def __init__(self, log_dir):
+        from torch.utils.tensorboard import SummaryWriter
+        self.writer = SummaryWriter(log_dir=log_dir)
+
+    def on_epoch_end(self, trainer, epoch, train_logs):
+        for name, value in train_logs.items():
+            self.writer.add_scalar(f"train/{name}", value, epoch)
+
+        for idx, group in enumerate(trainer.optimizer.param_groups):
+            self.writer.add_scalar(f"lr/group_{idx}", group["lr"], epoch)
+
+    def on_validation_end(self, trainer, epoch, val_logs):
+        for name, value in val_logs.items():
+            self.writer.add_scalar(f"val/{name}", value, epoch)
+
+        if trainer.best_score is not None:
+            self.writer.add_scalar("checkpoint/best_score", trainer.best_score, epoch)
+
+    def on_train_end(self, trainer):
+        self.writer.close()

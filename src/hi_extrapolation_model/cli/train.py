@@ -24,7 +24,7 @@ from hi_extrapolation_model.dataset.factories import build_dataloader
 from hi_extrapolation_model.models.factories import build_model
 from hi_extrapolation_model.trainers.trainer import Trainer, TrainerConfig
 from hi_extrapolation_model.utils.device_utils import resolve_device
-from hi_extrapolation_model.trainers.factories import build_optimizer,build_scheduler
+from hi_extrapolation_model.trainers.factories import build_callbacks,build_optimizer, build_scheduler
 
 
 def main() -> None:
@@ -68,7 +68,6 @@ def main() -> None:
     model = build_model(cfg).to(device)
     print('Model built :', model)
 
-    from hi_extrapolation_model.trainers.factories import build_optimizer, build_scheduler,build_early_stopping
 
     benchmark_cfg = cfg["training"].get("benchmark", {})
     checkpoint_cfg = cfg["training"].get("checkpoint", {})
@@ -98,8 +97,13 @@ def main() -> None:
         cfg["training"].get("scheduler"),
     )
 
-    early_stopping = build_early_stopping(
-        cfg["training"].get("early_stopping"),
+    # early_stopping = build_early_stopping(
+    #     cfg["training"].get("early_stopping"),
+    #     trainer_cfg,
+    # )
+
+    callbacks = build_callbacks(
+        cfg["training"],
         trainer_cfg,
     )
 
@@ -114,7 +118,7 @@ def main() -> None:
         loss_fn=model.masked_mse_loss,
         scheduler=scheduler,
         writer=None,
-        early_stopping=early_stopping,
+        callbacks=callbacks,
         config=trainer_cfg,
     )
     

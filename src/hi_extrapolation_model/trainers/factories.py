@@ -1,7 +1,7 @@
 
 import torch
 
-from .callbacks import EarlyStopping
+from .callbacks import EarlyStopping, TensorBoardLogger
 from .trainer import TrainerConfig
 
 
@@ -116,3 +116,37 @@ def build_early_stopping(cfg: dict | None, trainer_cfg: TrainerConfig):
         patience=cfg["patience"],
         min_delta=_coerce_config_value(cfg.get("min_delta", 0.0)),
     )
+
+#
+
+# A CONSTRUIRE
+def build_tensorboard_logger(cfg: dict | None, trainer_cfg: TrainerConfig):
+    if not cfg or not cfg.get("enabled", False):
+        return None
+    
+    return None
+
+#
+
+def build_callbacks(cfg: dict, trainer_cfg: TrainerConfig):
+    callbacks = []
+
+    early_stopping = build_early_stopping(
+        cfg.get("early_stopping"),
+        trainer_cfg,
+    )
+    if early_stopping is not None:
+        callbacks.append(early_stopping)
+
+
+    tensorboard_logger=build_tensorboard_logger(
+        cfg.get("tensorboard"),
+        trainer_cfg,
+    )
+    if tensorboard_logger is not None:
+        callbacks.append(tensorboard_logger)
+
+    return callbacks
+
+
+#

@@ -37,6 +37,7 @@ class Trainer:
         scheduler=None,
         writer=None,
         early_stopping=None,
+        callbacks=None,
         config: TrainerConfig | None = None,
     ):
         self.model = model
@@ -47,6 +48,10 @@ class Trainer:
         self.writer = writer
         self.config = config or TrainerConfig(epochs=1)
         self.early_stopping = early_stopping
+        self.callbacks = callbacks or []
+        if early_stopping is not None:
+            self.callbacks.append(early_stopping)
+        self.should_stop = False
         self.device = self.config.device
         self.model.to(self.device)
 
@@ -57,65 +62,71 @@ class Trainer:
         }
 
     def fit(self, train_loader, val_loader=None):
-        for epoch in range(1, self.config.epochs + 1):
-            if self.config.use_tbptt:
-                train_logs=train_one_epoch_tbptt(
-                model=self.model,
-                loader=train_loader,
-                optimizer=self.optimizer,
-                loss_fn=self.loss_fn,
-                metric_fns=self.metric_fns,
-                device=self.device,
-                chunk_len=self.config.tbptt_chunk_len,
-                grad_clip_norm=self.config.grad_clip_norm,
-                )
-            elif self.config.benchmark_enabled:
-                train_logs = train_one_epoch_timed(
+        self.should_stop = False
+        self._call_callbacks("on_train_begin")
+        try:
+            for epoch in range(1, self.config.epochs + 1):
+                if self.config.use_tbptt:
+                    train_logs=train_one_epoch_tbptt(
                     model=self.model,
                     loader=train_loader,
                     optimizer=self.optimizer,
                     loss_fn=self.loss_fn,
                     metric_fns=self.metric_fns,
                     device=self.device,
+                    chunk_len=self.config.tbptt_chunk_len,
                     grad_clip_norm=self.config.grad_clip_norm,
-                )
-            else:
-                train_logs = train_one_epoch(
-                    model=self.model,
-                    loader=train_loader,
-                    optimizer=self.optimizer,
-                    loss_fn=self.loss_fn,
-                    metric_fns=self.metric_fns,
-                    device=self.device,
-                    grad_clip_norm=self.config.grad_clip_norm,
-                )
+                    )
+                elif self.config.benchmark_enabled:
+                    train_logs = train_one_epoch_timed(
+                        model=self.model,
+                        loader=train_loader,
+                        optimizer=self.optimizer,
+                        loss_fn=self.loss_fn,
+                        metric_fns=self.metric_fns,
+                        device=self.device,
+                        grad_clip_norm=self.config.grad_clip_norm,
+                    )
+                else:
+                    train_logs = train_one_epoch(
+                        model=self.model,
+                        loader=train_loader,
+                        optimizer=self.optimizer,
+                        loss_fn=self.loss_fn,
+                        metric_fns=self.metric_fns,
+                        device=self.device,
+                        grad_clip_norm=self.config.grad_clip_norm,
+                    )
+                self._call_callbacks("on_epoch_end", epoch, train_logs)
 
-            self.history["train_loss"].append(train_logs["loss"])
-            self._log_epoch("train", train_logs, epoch)
-            self._maybe_write_benchmark_row(epoch, train_logs)
+                self.history["train_loss"].append(train_logs["loss"])
+                self._log_epoch("train", train_logs, epoch)
+                self._maybe_write_benchmark_row(epoch, train_logs)
 
-            val_logs = None
-            if val_loader is not None and epoch % self.config.validate_every == 0:
-                val_logs = evaluate_one_epoch(
-                    model=self.model,
-                    loader=val_loader,
-                    loss_fn=self.loss_fn,
-                    metric_fns=self.metric_fns,
-                    device=self.device,
-                )
-                self.history["val_loss"].append(val_logs["loss"])
-                self._log_epoch("val", val_logs, epoch)
-                self._maybe_save_best(epoch, val_logs)
-
-            #CALLBACKS
-            if val_logs is not None and self.early_stopping is not None:
-                should_stop = self.early_stopping.step(val_logs)
-                if should_stop:
-                    print(f"Early stopping at epoch {epoch}")
+                val_logs = None
+                if val_loader is not None and epoch % self.config.validate_every == 0:
+                    val_logs = evaluate_one_epoch(
+                        model=self.model,
+                        loader=val_loader,
+                        loss_fn=self.loss_fn,
+                        metric_fns=self.metric_fns,
+                        device=self.device,
+                    )
+                    self.history["val_loss"].append(val_logs["loss"])
+                    self._log_epoch("val", val_logs, epoch)
+                    self._maybe_save_best(epoch, val_logs)
+                
+                if val_logs is not None:
+                    self._call_callbacks("on_validation_end", epoch, val_logs)
+                self._step_scheduler(val_logs)
+                self._maybe_save_last_checkpoint(epoch)
+                
+                if self.should_stop:
+                    print(f"Training stopped at epoch: {epoch}")
                     break
-            
-            self._step_scheduler(val_logs)
-            self._maybe_save_last_checkpoint(epoch)
+                
+        finally:
+            self._call_callbacks("on_train_end") # on y ferme le Tensorboard par exemple (ou last checkpoint pour plus tard)
         return self.history
 
     def evaluate(self, loader):
@@ -126,6 +137,16 @@ class Trainer:
             metric_fns=self.metric_fns,
             device=self.device,
         )
+
+
+
+
+    def _call_callbacks(self, hook_name, *args):
+        for callback in self.callbacks:
+            hook = getattr(callback, hook_name, None)
+            if hook is not None:
+                hook(self, *args)
+      #Ça permet ensuite d’appeler : self._call_callbacks("on_validation_end", epoch, val_logs)
 
     def _log_epoch(self, split, logs, epoch):
         if self.writer is None:
@@ -233,3 +254,4 @@ class Trainer:
             if write_header:
                 writer.writeheader()
             writer.writerow(row)
+
