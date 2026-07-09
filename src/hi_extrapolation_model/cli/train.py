@@ -71,11 +71,17 @@ def main() -> None:
     from hi_extrapolation_model.trainers.factories import build_optimizer, build_scheduler,build_early_stopping
 
     benchmark_cfg = cfg["training"].get("benchmark", {})
+    checkpoint_cfg = cfg["training"].get("checkpoint", {})
+
     trainer_cfg = TrainerConfig(
         epochs=cfg["training"]["epochs"],
         device=device,
         validate_every=cfg["training"]["trainer"]["validate_every"],
         monitor=cfg["training"]["trainer"].get("monitor", "loss"),
+        checkpoint_enabled=checkpoint_cfg.get("enabled", False),
+        checkpoint_dir=checkpoint_cfg.get("dir", None),
+        checkpoint_save_best=checkpoint_cfg.get("save_best", True),
+        checkpoint_save_last=checkpoint_cfg.get("save_last", True),
         monitor_mode=cfg["training"]["trainer"].get("monitor_mode", "min"),
         benchmark_enabled=benchmark_cfg.get("enabled", False),
         benchmark_log_path=benchmark_cfg.get(

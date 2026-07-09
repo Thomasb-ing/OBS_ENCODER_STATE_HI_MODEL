@@ -97,13 +97,16 @@ def test_trainer_fit_runs_for_3_epochs_with_validation(tmp_path):
         metric_fns={"mae": masked_mae},
         scheduler=None,
         writer=None,
-        checkpoint_dir=str(ckpt_dir),
         config=TrainerConfig(
             epochs=3,
             device="cpu",
             validate_every=1,
             monitor="loss",
             monitor_mode="min",
+            checkpoint_enabled=True,
+            checkpoint_dir=str(ckpt_dir),
+            checkpoint_save_best=True,
+            checkpoint_save_last=False,
         ),
     )
 
@@ -143,7 +146,6 @@ def test_trainer_evaluate_returns_metrics_dict():
         metric_fns={"mae": masked_mae},
         scheduler=None,
         writer=None,
-        checkpoint_dir=None,
         config=TrainerConfig(
             epochs=2,
             device="cpu",

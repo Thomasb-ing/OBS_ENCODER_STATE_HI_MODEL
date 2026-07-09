@@ -12,7 +12,12 @@ class TrainerConfig:
     grad_clip_norm: float | None = None
     log_every: int = 10
     validate_every: int = 1
-    save_best_only: bool = True
+    # save_best_only: bool = True
+    checkpoint_enabled: bool = False
+    checkpoint_dir: str | None = None
+    checkpoint_save_best: bool = True
+    checkpoint_save_last: bool = True
+    last_freq: int | None = None
     monitor: str = "loss"                                # désigne une clé des logs de validation, par exemple "loss" ou "accuracy"
     monitor_mode: str = "min"
     use_tbptt: bool = False
@@ -31,7 +36,6 @@ class Trainer:
         metric_fns=None,
         scheduler=None,
         writer=None,
-        checkpoint_dir=None,
         early_stopping=None,
         config: TrainerConfig | None = None,
     ):
@@ -41,7 +45,6 @@ class Trainer:
         self.metric_fns = metric_fns or {}
         self.scheduler = scheduler
         self.writer = writer
-        self.checkpoint_dir = checkpoint_dir
         self.config = config or TrainerConfig(epochs=1)
         self.early_stopping = early_stopping
         self.device = self.config.device
@@ -112,7 +115,7 @@ class Trainer:
                     break
             
             self._step_scheduler(val_logs)
-
+            self._maybe_save_last_checkpoint(epoch)
         return self.history
 
     def evaluate(self, loader):
@@ -143,8 +146,12 @@ class Trainer:
         self.scheduler.step()
 
     def _maybe_save_best(self, epoch, val_logs):
-        if self.checkpoint_dir is None:
+        if self.config.checkpoint_enabled is False or not self.config.checkpoint_save_best:
             return
+        
+        if self.config.checkpoint_dir is None:
+            # erreur
+            raise ValueError("Checkpoint directory must be specified")
 
         score = val_logs[self.config.monitor]
         improved = False
@@ -163,8 +170,39 @@ class Trainer:
                 optimizer=self.optimizer,
                 scheduler=self.scheduler,
                 epoch=epoch,
-                path=f"{self.checkpoint_dir}/best.pt",
+                best_score=self.best_score,
+                monitor=self.config.monitor,
+                monitor_mode=self.config.monitor_mode,
+                history=self.history,
+                config=self.config,
+                path=f"{self.config.checkpoint_dir}/best.pt",
             )
+
+
+    def _maybe_save_last_checkpoint(self, epoch):
+        if self.config.checkpoint_enabled is False or not self.config.checkpoint_save_last:
+            return
+        
+        if self.config.checkpoint_dir is None:
+            # erreur
+            raise ValueError("Checkpoint directory must be specified")
+
+        if (self.config.last_freq is not None and epoch % self.config.last_freq == 0) or epoch == self.config.epochs:
+            save_checkpoint(
+                    model=self.model,
+                    optimizer=self.optimizer,
+                    scheduler=self.scheduler,
+                    epoch=epoch,
+                    best_score=self.best_score,
+                    monitor=self.config.monitor,
+                    monitor_mode=self.config.monitor_mode,
+                    history=self.history,
+                    config=self.config,
+                path=f"{self.config.checkpoint_dir}/last.pt",
+            )
+        return
+
+
 
     def _maybe_write_benchmark_row(self, epoch, train_logs):
         if not self.config.benchmark_enabled or self.config.benchmark_log_path is None:

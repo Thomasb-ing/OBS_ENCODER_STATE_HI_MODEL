@@ -1,3 +1,5 @@
+from dataclasses import asdict
+
 import torch
 
 def move_batch_to_device(batch, device):
@@ -35,13 +37,48 @@ class EpochTracker:
         }
 
 
-def save_checkpoint(model, optimizer, scheduler, epoch, path):
+def save_checkpoint(
+      model,
+      optimizer,
+      scheduler,
+      epoch,
+      path,
+      best_score=None,
+      monitor=None,
+      monitor_mode=None,
+      history=None,
+      config=None,
+  ):
+      
+
+    from dataclasses import asdict, is_dataclass
+    if is_dataclass(config):
+        config = asdict(config)
+    
     torch.save(
         {
             "epoch": epoch,
             "model_state_dict": model.state_dict(),
             "optimizer_state_dict": optimizer.state_dict(),
             "scheduler_state_dict": None if scheduler is None else scheduler.state_dict(),
+            "best_score": best_score,
+            "monitor": monitor,
+            "monitor_mode": monitor_mode,
+            "history": history,
+            "config": config,
         },
         path,
     )
+
+
+# checkpoint = torch.load(path, map_location=device)
+
+# model.load_state_dict(checkpoint["model_state_dict"])
+# optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+
+# if scheduler is not None and checkpoint["scheduler_state_dict"] is not None:
+#     scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
+
+# start_epoch = checkpoint["epoch"] + 1
+# best_score = checkpoint["best_score"]
+# history = checkpoint["history"]
