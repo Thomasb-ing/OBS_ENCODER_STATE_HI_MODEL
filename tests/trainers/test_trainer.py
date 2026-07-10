@@ -96,7 +96,6 @@ def test_trainer_fit_runs_for_3_epochs_with_validation(tmp_path):
         loss_fn=model.masked_mse_loss,
         metric_fns={"mae": masked_mae},
         scheduler=None,
-        writer=None,
         config=TrainerConfig(
             epochs=3,
             device="cpu",
@@ -145,7 +144,6 @@ def test_trainer_evaluate_returns_metrics_dict():
         loss_fn=model.masked_mse_loss,
         metric_fns={"mae": masked_mae},
         scheduler=None,
-        writer=None,
         config=TrainerConfig(
             epochs=2,
             device="cpu",

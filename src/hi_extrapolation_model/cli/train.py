@@ -14,7 +14,6 @@ from omegaconf import OmegaConf
 import numpy as np
 import torch
 import yaml
-from torch.utils.tensorboard import SummaryWriter
 
 
 from hi_extrapolation_model.utils.config_utils import load_yaml
@@ -24,7 +23,7 @@ from hi_extrapolation_model.dataset.factories import build_dataloader
 from hi_extrapolation_model.models.factories import build_model
 from hi_extrapolation_model.trainers.trainer import Trainer, TrainerConfig
 from hi_extrapolation_model.utils.device_utils import resolve_device
-from hi_extrapolation_model.trainers.factories import build_callbacks,build_optimizer, build_scheduler
+from hi_extrapolation_model.trainers.factories import build_callbacks,build_optimizer, build_scheduler,build_metrics
 
 
 def main() -> None:
@@ -81,6 +80,7 @@ def main() -> None:
         checkpoint_dir=checkpoint_cfg.get("dir", None),
         checkpoint_save_best=checkpoint_cfg.get("save_best", True),
         checkpoint_save_last=checkpoint_cfg.get("save_last", True),
+        last_freq=checkpoint_cfg.get("last_freq"),
         monitor_mode=cfg["training"]["trainer"].get("monitor_mode", "min"),
         benchmark_enabled=benchmark_cfg.get("enabled", False),
         benchmark_log_path=benchmark_cfg.get(
@@ -92,32 +92,26 @@ def main() -> None:
 
     optimizer = build_optimizer(model, cfg["training"]["optimizer"])
     
+
     scheduler = build_scheduler(
         optimizer,
         cfg["training"].get("scheduler"),
     )
 
-    # early_stopping = build_early_stopping(
-    #     cfg["training"].get("early_stopping"),
-    #     trainer_cfg,
-    # )
-
+    metrics_fns = build_metrics(cfg["training"].get("metrics"))
+    
     callbacks = build_callbacks(
         cfg["training"],
         trainer_cfg,
     )
 
-    # from hi_extrapolation_model.trainers.factories  import build_writer
 
-    # writer = build_writer(cfg["training"].get("tensorboard"))
-    
-    
     trainer = Trainer(
         model=model,
         optimizer=optimizer,
         loss_fn=model.masked_mse_loss,
+        metric_fns=metrics_fns,
         scheduler=scheduler,
-        writer=None,
         callbacks=callbacks,
         config=trainer_cfg,
     )

@@ -2,6 +2,7 @@
 import torch
 
 from .callbacks import EarlyStopping, TensorBoardLogger
+from .metrics import METRICS
 from .trainer import TrainerConfig
 
 
@@ -106,6 +107,49 @@ def build_scheduler(optimizer: torch.optim.Optimizer, cfg: dict) -> torch.optim.
     return scheduler_cls(optimizer, **scheduler_kwargs)
 
 
+
+
+def build_metrics(metrics_cfg: list[str] | dict | None) -> dict[str, callable]:
+    """
+    Build a dictionary of metric functions based on the provided configuration.
+
+    Args:
+        metrics_cfg (list[str]): A list of metric names to be used during training.
+
+    Returns:
+        dict[str, callable]: A dictionary mapping metric names to their corresponding functions.
+    """
+    if metrics_cfg is None:
+        return {}
+
+    if isinstance(metrics_cfg, dict):
+        metric_names = metrics_cfg.get("batch", [])
+    else:
+        metric_names = metrics_cfg
+
+    metric_fns = {}
+    for metric_name in metric_names:
+        if metric_name in {"loss", "regularization_loss"}:
+            raise ValueError(
+                f"Metric '{metric_name}' is not a batch metric. "
+                "Loss is computed by the trainer; regularization_loss should be "
+                "implemented as a callback/model-level metric."
+            )
+        if metric_name not in METRICS:
+            raise ValueError(
+                f"Unsupported metric: {metric_name}. "
+                f"Available batch metrics: {sorted(METRICS)}."
+            )
+
+        metric_fns[metric_name] = METRICS[metric_name]
+
+    return metric_fns
+
+
+
+
+
+# SECTION DES CALLBACKS
 def build_early_stopping(cfg: dict | None, trainer_cfg: TrainerConfig):
     if not cfg or not cfg.get("enabled", False):
         return None
@@ -119,12 +163,16 @@ def build_early_stopping(cfg: dict | None, trainer_cfg: TrainerConfig):
 
 #
 
-# A CONSTRUIRE
+
 def build_tensorboard_logger(cfg: dict | None, trainer_cfg: TrainerConfig):
     if not cfg or not cfg.get("enabled", False):
         return None
-    
-    return None
+
+    log_dir = cfg.get("dir")
+    if log_dir is None:
+        raise ValueError("tensorboard.dir must be set when tensorboard.enabled=True")
+
+    return TensorBoardLogger(log_dir=log_dir)
 
 #
 

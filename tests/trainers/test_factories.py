@@ -3,6 +3,7 @@ import torch
 from hi_extrapolation_model.trainers.factories import (
     build_callbacks,
     build_early_stopping,
+    build_metrics,
     build_optimizer,
     build_scheduler,
 )
@@ -77,6 +78,33 @@ def test_build_scheduler_returns_none_when_disabled():
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
 
     assert build_scheduler(optimizer, {"enabled": False}) is None
+
+
+def test_build_metrics_accepts_structured_batch_config():
+    metric_fns = build_metrics({"batch": ["masked_mae"]})
+
+    assert list(metric_fns.keys()) == ["masked_mae"]
+    y_pred = torch.tensor([[[1.0], [3.0]]])
+    y_true = torch.tensor([[[2.0], [1.0]]])
+    mask = torch.tensor([[True, False]])
+
+    assert metric_fns["masked_mae"](y_pred, y_true, mask).item() == 1.0
+
+
+def test_build_metrics_keeps_flat_list_compatible():
+    metric_fns = build_metrics(["masked_mae"])
+
+    assert list(metric_fns.keys()) == ["masked_mae"]
+
+
+def test_build_metrics_rejects_non_batch_metrics():
+    for metric_name in ["loss", "regularization_loss"]:
+        try:
+            build_metrics({"batch": [metric_name]})
+        except ValueError as exc:
+            assert "not a batch metric" in str(exc)
+        else:
+            raise AssertionError(f"{metric_name} should have been rejected")
 
 
 def test_build_early_stopping_uses_trainer_monitor_and_casts_min_delta():

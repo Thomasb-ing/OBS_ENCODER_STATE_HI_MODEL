@@ -35,7 +35,6 @@ class Trainer:
         loss_fn,
         metric_fns=None,
         scheduler=None,
-        writer=None,
         early_stopping=None,
         callbacks=None,
         config: TrainerConfig | None = None,
@@ -45,7 +44,6 @@ class Trainer:
         self.loss_fn = loss_fn
         self.metric_fns = metric_fns or {}
         self.scheduler = scheduler
-        self.writer = writer
         self.config = config or TrainerConfig(epochs=1)
         self.early_stopping = early_stopping
         self.callbacks = callbacks or []
@@ -100,7 +98,6 @@ class Trainer:
                 self._call_callbacks("on_epoch_end", epoch, train_logs)
 
                 self.history["train_loss"].append(train_logs["loss"])
-                self._log_epoch("train", train_logs, epoch)
                 self._maybe_write_benchmark_row(epoch, train_logs)
 
                 val_logs = None
@@ -113,7 +110,6 @@ class Trainer:
                         device=self.device,
                     )
                     self.history["val_loss"].append(val_logs["loss"])
-                    self._log_epoch("val", val_logs, epoch)
                     self._maybe_save_best(epoch, val_logs)
                 
                 if val_logs is not None:
@@ -147,12 +143,6 @@ class Trainer:
             if hook is not None:
                 hook(self, *args)
       #Ça permet ensuite d’appeler : self._call_callbacks("on_validation_end", epoch, val_logs)
-
-    def _log_epoch(self, split, logs, epoch):
-        if self.writer is None:
-            return
-        for name, value in logs.items():
-            self.writer.add_scalar(f"{split}/{name}", value, epoch)
 
     def _step_scheduler(self, val_logs):
         if self.scheduler is None:

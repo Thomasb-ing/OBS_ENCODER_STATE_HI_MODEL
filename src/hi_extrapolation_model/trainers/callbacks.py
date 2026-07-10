@@ -78,20 +78,30 @@ class EarlyStopping(Callback):
 
 
 class TensorBoardLogger(Callback):
-    def __init__(self, log_dir):
+    def __init__(self, log_dir=None, writer=None):
         from torch.utils.tensorboard import SummaryWriter
-        self.writer = SummaryWriter(log_dir=log_dir)
+        if writer is None:
+            if log_dir is None:
+                raise ValueError("TensorBoardLogger requires log_dir or writer.")
+            writer = SummaryWriter(log_dir=log_dir)
+        self.writer = writer
+
+
+
+    def _log_scalars(self, prefix, logs, epoch):
+        for name, value in logs.items():
+            if isinstance(value, (int, float)):
+                self.writer.add_scalar(f"{prefix}/{name}", value, epoch)
+
 
     def on_epoch_end(self, trainer, epoch, train_logs):
-        for name, value in train_logs.items():
-            self.writer.add_scalar(f"train/{name}", value, epoch)
+        self._log_scalars("train", train_logs, epoch)
 
         for idx, group in enumerate(trainer.optimizer.param_groups):
             self.writer.add_scalar(f"lr/group_{idx}", group["lr"], epoch)
 
     def on_validation_end(self, trainer, epoch, val_logs):
-        for name, value in val_logs.items():
-            self.writer.add_scalar(f"val/{name}", value, epoch)
+        self._log_scalars("val", val_logs, epoch)
 
         if trainer.best_score is not None:
             self.writer.add_scalar("checkpoint/best_score", trainer.best_score, epoch)
