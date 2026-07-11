@@ -58,13 +58,11 @@ class ModelTest(nn.Module):
             debug=debug,
         )
 
-        # 2) Concaténation avec x_context
-        fused = torch.cat([backbone_out, x_context], dim=-1)   # [B, T, H + F_context]
 
-        # 3) Régression timestep-wise
-        preds = self.head(fused)                               # [B, T, O]
 
-        # 4) Optionnel : remettre à zéro les zones paddées
+        preds = self.head(backbone_out, x_context, mask)    # la fusion est faite dedans si besoin                           # [B, T, O]
+
+        #Optionnel : remettre à zéro les zones paddées
         if mask is not None:
             preds = preds.masked_fill(~mask.unsqueeze(-1), 0.0)
             
@@ -152,7 +150,7 @@ class ModelContextOnly(nn.Module):
 
 
         # 3) Régression timestep-wise
-        preds = self.head(x_context)                               # [B, T, O]
+        preds = self.head(None, x_context, mask)                               # [B, T, O]
 
         # 4) Optionnel : remettre à zéro les zones paddées
         if mask is not None:

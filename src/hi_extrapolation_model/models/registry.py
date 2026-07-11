@@ -12,7 +12,7 @@ from .backbones.identity import IdentityBackbone
 # from .backbones.lstm import LSTMBackbone
 # from .backbones.transformer import TransformerBackbone
 
-from .heads.mlp import LinearRegressor, MLPRegressor
+from .heads.mlp import LinearConcatRegressor, MLPConcatRegressor, AdditiveHead, BilinearLowRankHead,ContextProjectorHead, FilmHead
 
 from .model import ModelTest
 from .model import ModelContextOnly
@@ -31,8 +31,12 @@ BACKBONE_REGISTRY = {
 }
 
 HEAD_REGISTRY = {
-    "mlp_regression": MLPRegressor,
-    "linear_regression": LinearRegressor,
+    "linear_concat": LinearConcatRegressor,
+    "mlp_concat": MLPConcatRegressor,
+    "additive": AdditiveHead,
+    "bilinear_low_rank": BilinearLowRankHead,
+    "context_projector": ContextProjectorHead,
+    "film": FilmHead,
 }
 
 
