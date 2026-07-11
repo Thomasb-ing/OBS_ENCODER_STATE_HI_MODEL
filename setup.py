@@ -40,6 +40,7 @@ setup(
             "ruff>=0.6",
             "ipykernel",
             "matplotlib",
+            "scikit-learn>=1.4",
         ],
     },
     include_package_data=True,
