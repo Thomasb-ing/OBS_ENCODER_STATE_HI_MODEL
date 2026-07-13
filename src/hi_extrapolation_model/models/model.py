@@ -70,7 +70,7 @@ class ModelTest(nn.Module):
             return {
                 "preds": preds,
                 "backbone_out": backbone_out,
-                "fused": fused,
+                "fused": torch.cat([backbone_out, x_context], dim=-1),
                 "lengths": lengths,
                 "mask": mask,
                 "engine_ids": engine_ids,
@@ -160,7 +160,6 @@ class ModelContextOnly(nn.Module):
             return {
                 "preds": preds,
                 "backbone_out": None,
-                "fused": None,
                 "lengths": lengths,
                 "mask": mask,
                 "engine_ids": engine_ids,

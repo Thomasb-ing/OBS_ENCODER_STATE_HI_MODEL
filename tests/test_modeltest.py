@@ -5,7 +5,7 @@ from pathlib import Path
 from hi_extrapolation_model.models.factories import build_model
 from hi_extrapolation_model.models.encoders.identity import IdentityEncoder
 from hi_extrapolation_model.models.backbones.gru import GRUBackbone
-from hi_extrapolation_model.models.heads.mlp import MLPRegressor
+from hi_extrapolation_model.models.heads.mlp import MLPConcatRegressor
 
 
 CONFIG_PATH = Path(__file__).parent / "fixtures" / "config_model_test.yaml"
@@ -37,7 +37,7 @@ def test_model_construction():
 
     assert isinstance(model.encoder, IdentityEncoder)
     assert isinstance(model.backbone, GRUBackbone)
-    assert isinstance(model.head, MLPRegressor)
+    assert isinstance(model.head, MLPConcatRegressor)
 
     assert model.full_input_key == "x_full"
     assert model.context_input_key == "x_context"
@@ -81,11 +81,12 @@ def test_model_forward_output_shapes():
 
 
 def test_scalar_regression_head_keeps_signal():
-    head = MLPRegressor(in_dim=8, hidden_dim=4, out_dim=1, dropout=0.0)
+    head = MLPConcatRegressor(in_dim=8, hidden_dim=4, out_dim=1, dropout=0.0)
     head.eval()
 
-    x = torch.randn(3, 5, 8)
-    out = head(x)
+    state = torch.randn(3, 5, 5)
+    context = torch.randn(3, 5, 3)
+    out = head(state, context)
 
     assert out.shape == (3, 5, 1)
     assert torch.std(out) > 0

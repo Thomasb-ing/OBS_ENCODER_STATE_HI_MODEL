@@ -14,7 +14,8 @@ def test_build_linear_regression_head():
         }
     )
 
-    x = torch.randn(2, 5, 7)
-    y = head(x)
+    state = torch.randn(2, 5, 4)
+    context = torch.randn(2, 5, 3)
+    y = head(state, context)
 
     assert y.shape == (2, 5, 1)

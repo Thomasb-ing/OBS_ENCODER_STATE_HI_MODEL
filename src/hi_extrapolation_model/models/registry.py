@@ -33,6 +33,9 @@ BACKBONE_REGISTRY = {
 HEAD_REGISTRY = {
     "linear_concat": LinearConcatRegressor,
     "mlp_concat": MLPConcatRegressor,
+    # Legacy aliases kept for older configs and checkpoints metadata.
+    "linear_regression": LinearConcatRegressor,
+    "mlp_regression": MLPConcatRegressor,
     "additive": AdditiveHead,
     "bilinear_low_rank": BilinearLowRankHead,
     "context_projector": ContextProjectorHead,
