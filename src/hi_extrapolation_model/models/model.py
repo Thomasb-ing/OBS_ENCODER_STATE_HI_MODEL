@@ -31,7 +31,7 @@ class ModelTest(nn.Module):
         self.full_input_key = full_input_key
         self.context_input_key = context_input_key
 
-    def forward(self, batch: dict, debug: bool =False) -> dict:
+    def forward(self, batch: dict, backbone_needed: bool = False, debug: bool = False) -> dict:
         """
         batch attendu :
         {
@@ -65,19 +65,20 @@ class ModelTest(nn.Module):
         #Optionnel : remettre à zéro les zones paddées
         if mask is not None:
             preds = preds.masked_fill(~mask.unsqueeze(-1), 0.0)
-            
+        
+        return_obj = {
+            "preds": preds,
+            "backbone_out": backbone_out,
+        }
         if debug:
-            return {
-                "preds": preds,
+            return_obj.update({
                 "backbone_out": backbone_out,
                 "fused": torch.cat([backbone_out, x_context], dim=-1),
                 "lengths": lengths,
                 "mask": mask,
                 "engine_ids": engine_ids,
-            }
-        return {
-            "preds": preds,
-            }
+            })
+        return return_obj
 
 
     @staticmethod
@@ -99,8 +100,7 @@ class ModelTest(nn.Module):
         denom = denom.clamp_min(1.0)
 
         return sq_err.sum() / denom
-    
-    
+
 
 class ModelContextOnly(nn.Module):
     """

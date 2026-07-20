@@ -1,92 +1,97 @@
 experiment:
-  name: Model_LEAP_BIG_hs_40_MLP_100
-  dataset_name: LEAP-1A_cut
+  name: BENCHMARK_FILM_BY_ENGINE_LATENT30
+  dataset_name: dico_data2016-2025_07_29_fullcol.pkl
   seed: 42
   detect_anomaly: true
+paths:
+  parent_dir: ${oc.env:SCRIPT_DIR}
+  data_dir: ${oc.env:DATA_ROOT}
 
+  logs_dir: ${paths.parent_dir}/logs
+  checkpoints_dir: ${paths.parent_dir}/checkpoints
+  tensorboard_dir: ${paths.parent_dir}/tensorboard
+  
 fleet_no_process:
-  fleet: dico_data2016-2025_07_29_fullcol.pkl
-
+  fleet: ${paths.data_dir}/new_table_leap_per_year/dico_data2016-2025_07_29_fullcol.pkl
 features:
   all_features:
-    - snapshot.zxm
-    - snapshot.ztoil
-    - snapshot.zpoil
-    - snapshot.zpcn25
-    - snapshot.zt25
-    - snapshot.zt3
-    - snapshot.zt49
-    - snapshot.zps1a
-    - snapshot.zpcn12
-    - snapshot.tat_eng
-    - flights_enriched.departure_metar_temp_f
-    - flights_enriched.departure_metar_pressure
-    - flights_enriched.departure_metar_rel_humidity
-    - flights_enriched.departure_metar_wind_speed
-    - flights_enriched.departure_metar_wind_dir
-    - flights_enriched.arrival_metar_temp_f
-    - flights_enriched.arrival_metar_pressure
-    - flights_enriched.arrival_metar_rel_humidity
-    - flights_enriched.arrival_metar_wind_speed
-    - flights_enriched.arrival_metar_wind_dir
-    - flights_enriched.ammonia
-    - flights_enriched.ammonium
-    - flights_enriched.black_carbon
-    - flights_enriched.mass_fraction_cloud_ice_water
-    - flights_enriched.relative_humidity
+  - snapshot.zxm
+  - snapshot.ztoil
+  - snapshot.zpoil
+  - snapshot.zpcn25
+  - snapshot.zt25
+  - snapshot.zt3
+  - snapshot.zt49
+  - snapshot.zps1a
+  - snapshot.zpcn12
+  - snapshot.tat_eng
+  - flights_enriched.departure_metar_temp_f
+  - flights_enriched.departure_metar_pressure
+  - flights_enriched.departure_metar_rel_humidity
+  - flights_enriched.departure_metar_wind_speed
+  - flights_enriched.departure_metar_wind_dir
+  - flights_enriched.arrival_metar_temp_f
+  - flights_enriched.arrival_metar_pressure
+  - flights_enriched.arrival_metar_rel_humidity
+  - flights_enriched.arrival_metar_wind_speed
+  - flights_enriched.arrival_metar_wind_dir
+  - flights_enriched.ammonia
+  - flights_enriched.ammonium
+  - flights_enriched.black_carbon
+  - flights_enriched.mass_fraction_cloud_ice_water
+  - flights_enriched.relative_humidity
   predict_features:
-    # - snapshot.zpcn25
-    # - snapshot.zt25
-    # - snapshot.zt3
-    - snapshot.zt49
+  - snapshot.zt49
   drop_features:
-    - snapshot.zxm
-    - snapshot.ztoil
-    - snapshot.zpoil
-    - snapshot.zpcn25
-    - snapshot.zt25
-    - snapshot.zt3
-    - snapshot.zt49
+  - snapshot.zxm
+  - snapshot.ztoil
+  - snapshot.zpoil
+  - snapshot.zpcn25
+  - snapshot.zt25
+  - snapshot.zt3
+  - snapshot.zt49
   context_features:
-    - snapshot.tat_eng
-    - snapshot.zps1a
-    - snapshot.zpcn12
-    - flights_enriched.departure_metar_temp_f
-    - flights_enriched.departure_metar_pressure
-    - flights_enriched.departure_metar_rel_humidity
-    - flights_enriched.departure_metar_wind_speed
-    - flights_enriched.departure_metar_wind_dir
-    - flights_enriched.arrival_metar_temp_f
-    - flights_enriched.arrival_metar_pressure
-    - flights_enriched.arrival_metar_rel_humidity
-    - flights_enriched.arrival_metar_wind_speed
-    - flights_enriched.arrival_metar_wind_dir
-    - flights_enriched.ammonia
-    - flights_enriched.ammonium
-    - flights_enriched.black_carbon
-    - flights_enriched.mass_fraction_cloud_ice_water
-    - flights_enriched.relative_humidity
+  - snapshot.tat_eng
+  - snapshot.zps1a
+  - snapshot.zpcn12
+  - flights_enriched.departure_metar_temp_f
+  - flights_enriched.departure_metar_pressure
+  - flights_enriched.departure_metar_rel_humidity
+  - flights_enriched.departure_metar_wind_speed
+  - flights_enriched.departure_metar_wind_dir
+  - flights_enriched.arrival_metar_temp_f
+  - flights_enriched.arrival_metar_pressure
+  - flights_enriched.arrival_metar_rel_humidity
+  - flights_enriched.arrival_metar_wind_speed
+  - flights_enriched.arrival_metar_wind_dir
+  - flights_enriched.ammonia
+  - flights_enriched.ammonium
+  - flights_enriched.black_carbon
+  - flights_enriched.mass_fraction_cloud_ice_water
+  - flights_enriched.relative_humidity
+
 
 preprocessing:
-  features: 
-    - snapshot.flght_msg_strt_dttm
-    - snapshot.src_tl_num
+  features:
+  - snapshot.flght_msg_strt_dttm
+  - snapshot.src_tl_num
   type_col_all_feature: float32
-  min_length: 300
-  max_length: 15000
-  split_by_contiguous_tail: True
+  min_length: 50
+  max_length: 150000
+  split_by_contiguous_tail: true
   tail_column: snapshot.src_tl_num
   sort_by: snapshot.flght_msg_strt_dttm
 
+normalization:
+  apply: true
+  PATH_norm: ${paths.parent_dir}/metadata_normalizer_by_entier_engine.pkl
 
 data_split:
   random_seed: 42
-  train_ratio: 0.70
+  train_ratio: 0.7
   valid_ratio: 0.15
   test_ratio: 0.15
-  who: basic
-
-
+  who: by_entier_engine
 
 model:
   name: model_test
@@ -94,44 +99,116 @@ model:
     full_input_key: x_full
     context_input_key: x_context
 
-
 encoder: null
-
 
 backbone:
   name: gru
   params:
     input_dim: 25
-    hidden_dim: 128
+    hidden_dim: 30
     num_layers: 2
     dropout: 0.1
 
-
-
 head:
-  name: mlp_regression
+  name: film
   params:
-    in_dim: 146   # hidden_dim + dim_feature_context (18)
-    hidden_dim: 64
+    state_dim: 30
+    context_dim: 18
+    hidden_dim: 32
     out_dim: 1
-    dropout: 0.1
-
-
 
 training:
-  epochs: 10
-  batch_size: 64
-  bucket_by_length: true
-  bucket_size_multiplier: 50
-  drop_last: false
-  lr: 0.01
-  print_freq: 100
-  resume: ""
+  epochs: 30
+  batch_size: 50
+  device: cuda
 
-normalization:
-  apply: true
-  PATH_norm: configs/runs/metadata_normalizer.pkl
+  objective:
+    primary:
+      name: masked_mse
+      params: {}
 
-dataset_build_profile:
-  enabled: false
-  path: configs/runs/dataset_build_profile.csv
+    auxiliary:
+      latent_transition:
+        enabled: true
+        name: latent_transition
+        weight: 0.05
+        warmup_epochs: 5
+        rampup_epochs: 5
+        params:
+          state_dim: ${backbone.params.hidden_dim}
+          context_dim: ${head.params.context_dim}
+          hidden_dim: 64
+          tau: 0
+
+      decorrelation:
+        enabled: false
+        name: decorrelation
+        weight: 0.001
+        warmup_epochs: 5
+        rampup_epochs: 5
+        params:
+          mode: correlation
+          eps: 1e-8
+          delta: 0.05
+          lambda_markov: 1.0
+          eps: 1.0e-8
+          
+  dataloaders:
+    num_workers: 0
+    pin_memory: false
+  
+  bucketing:
+    enabled: true
+    batches_per_bucket: 20
+    drop_last: false
+  
+  optimizer:
+    type: adamw
+    params:
+      lr: 0.001
+      weight_decay: 0.0001
+  
+  scheduler:
+    enabled: false
+    type: reduce_on_plateau
+    monitor: loss
+    interval: epoch
+    params:
+      mode: min
+      factor: 0.5
+      patience: 5
+      min_lr: 1.0e-06
+  
+  trainer:
+    validate_every: 3
+    grad_clip_norm: null
+    monitor: loss
+    monitor_mode: min
+    tbptt:
+      enabled: false
+      chunk_len: null
+  
+  early_stopping:
+    enabled: true
+    type: basic
+    patience: 3
+    min_delta: 0.0001
+  
+  checkpoint:
+    enabled: true
+    dir: ${paths.parent_dir}/checkpoints
+    save_last: true
+    last_freq: 3
+    save_best: true
+  
+  tensorboard:
+    enabled: true
+    dir: ${paths.parent_dir}/tensorboard
+  
+  metrics:
+    batch:
+    - masked_mae
+  
+  benchmark:
+    enabled: true
+    log_path: ${paths.parent_dir}/logs/benchmark_epochs.csv

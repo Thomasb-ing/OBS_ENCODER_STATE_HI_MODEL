@@ -22,6 +22,13 @@ class EpochTracker:
         self.counts = {name: torch.zeros((),device=self.device) for name in names}
 
     def update(self, name, value, n=1):
+        if name not in self.sums:
+            device = self.device
+            if device is None and torch.is_tensor(value):
+                device = value.device
+            self.sums[name] = torch.zeros((), device=device)
+            self.counts[name] = torch.zeros((), device=device)
+
         if not torch.is_tensor(value):
             value = torch.tensor(value, device=self.sums[name].device)
         else:
@@ -43,6 +50,7 @@ def save_checkpoint(
       scheduler,
       epoch,
       path,
+      objective=None,
       best_score=None,
       monitor=None,
       monitor_mode=None,
@@ -59,6 +67,7 @@ def save_checkpoint(
         {
             "epoch": epoch,
             "model_state_dict": model.state_dict(),
+            "objective_state_dict": None if objective is None else objective.state_dict(),
             "optimizer_state_dict": optimizer.state_dict(),
             "scheduler_state_dict": None if scheduler is None else scheduler.state_dict(),
             "best_score": best_score,

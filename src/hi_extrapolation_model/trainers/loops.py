@@ -52,7 +52,17 @@ def _finalize_timing_logs(logs, timings, padding_stats, epoch_time_sec=None):
     return logs
 
 
-def train_one_epoch(model, loader, optimizer, loss_fn, metric_fns, device, grad_clip_norm=None):
+def _update_running_logs(running, loss_logs, metric_fns, outputs, batch, n):
+    for name, value in loss_logs.items():
+        running.update(name, value, n=n)
+
+    preds = outputs["preds"]
+    for metric_name, metric_fn in metric_fns.items():
+        metric_value = metric_fn(preds, batch["y"], batch["mask"])
+        running.update(metric_name, metric_value, n=n)
+
+
+def train_one_epoch(model, loader, optimizer, objective, loss_fn, metric_fns, device, grad_clip_norm=None, epoch=None):
     model.train()
 
     running = EpochTracker(metric_names=list(metric_fns.keys()), device=device)
@@ -64,9 +74,10 @@ def train_one_epoch(model, loader, optimizer, loss_fn, metric_fns, device, grad_
         optimizer.zero_grad(set_to_none=True)
 
         outputs = model(batch    # dans le batch y a "x_full","x_context","lengths","mask"
-        )["preds"]
+        )
 
-        loss = loss_fn(outputs, batch["y"], batch["mask"])
+        loss, loss_logs = objective(outputs, batch, epoch=epoch)
+        # loss = loss_fn(outputs, batch["y"], batch["mask"])
         loss.backward()
 
         
@@ -77,18 +88,24 @@ def train_one_epoch(model, loader, optimizer, loss_fn, metric_fns, device, grad_
         
         
         with torch.no_grad():
-            # From here we can detach() all (nothing will update the loss for optimizer)
-            running.update("loss", loss.detach(), n=batch["x_full"].size(0))
+            _update_running_logs(
+                running=running,
+                loss_logs=loss_logs,
+                metric_fns=metric_fns,
+                outputs=outputs,
+                batch=batch,
+                n=batch["x_full"].size(0),
+            )
 
-            for metric_name, metric_fn in metric_fns.items():
-                metric_value = metric_fn(outputs, batch["y"], batch["mask"])
-                running.update(metric_name, metric_value, n=batch["x_full"].size(0)) # detaché dans le running.update() donc pas besoin de detach ici
+            # for metric_name, metric_fn in metric_fns.items():
+            #     metric_value = metric_fn(outputs, batch["y"], batch["mask"])
+            #     running.update(metric_name, metric_value, n=batch["x_full"].size(0)) # detaché dans le running.update() donc pas besoin de detach ici
 
     return running.compute()
 
 
 @torch.no_grad()
-def evaluate_one_epoch(model, loader, loss_fn, metric_fns, device,debug=False):
+def evaluate_one_epoch(model, loader, loss_fn, objective, metric_fns, device, debug=False, epoch=None):
     model.eval()
 
     running = EpochTracker(metric_names=list(metric_fns.keys()),device=device)
@@ -115,14 +132,22 @@ def evaluate_one_epoch(model, loader, loss_fn, metric_fns, device,debug=False):
         outputs = model(
             batch,
             debug=debug,
-        )["preds"]
+        )
 
-        loss = loss_fn(outputs, batch["y"], batch["mask"])
-        running.update("loss", loss, n=batch["x_full"].size(0))
+        # loss = loss_fn(outputs, batch["y"], batch["mask"])
+        loss, loss_logs = objective(outputs, batch, epoch=epoch)
+        _update_running_logs(
+            running=running,
+            loss_logs=loss_logs,
+            metric_fns=metric_fns,
+            outputs=outputs,
+            batch=batch,
+            n=batch["x_full"].size(0),
+        )
 
-        for metric_name, metric_fn in metric_fns.items():
-            metric_value = metric_fn(outputs, batch["y"], batch["mask"])
-            running.update(metric_name, metric_value, n=batch["x_full"].size(0))
+        # for metric_name, metric_fn in metric_fns.items():
+        #     metric_value = metric_fn(outputs["preds"], batch["y"], batch["mask"])
+        #     running.update(metric_name, metric_value, n=batch["x_full"].size(0))
 
     return running.compute()
 
@@ -136,11 +161,13 @@ def train_one_epoch_debug_time(
     model,
     loader,
     optimizer,
+    objective,
     loss_fn,
     metric_fns,
     device,
     grad_clip_norm=None,
     verbose_batches=True,
+    epoch=None,
 ):
     model.train()
 
@@ -165,11 +192,11 @@ def train_one_epoch_debug_time(
 
         optimizer.zero_grad(set_to_none=True)
 
-        outputs = model(batch)["preds"]
+        outputs = model(batch)
         t2 = time.perf_counter()
         t_forward += t2 - t1
 
-        loss = loss_fn(outputs, batch["y"], batch["mask"])
+        loss, loss_logs = objective(outputs, batch, epoch=epoch)
         loss.backward()
         t3 = time.perf_counter()
         t_loss_backward += t3 - t2
@@ -182,13 +209,20 @@ def train_one_epoch_debug_time(
         t_step += t4 - t3
 
         with torch.no_grad():
-            running.update("loss", loss, n=batch["x_full"].size(0))
+            _update_running_logs(
+                running=running,
+                loss_logs=loss_logs,
+                metric_fns=metric_fns,
+                outputs=outputs,
+                batch=batch,
+                n=batch["x_full"].size(0),
+            )
 
-            for metric_name, metric_fn in metric_fns.items():
-                metric_value = metric_fn(outputs, batch["y"], batch["mask"])
-                # if torch.is_tensor(metric_value):
-                #     metric_value = metric_value.detach().item()
-                running.update(metric_name, metric_value, n=batch["x_full"].size(0))
+            # for metric_name, metric_fn in metric_fns.items():
+            #     metric_value = metric_fn(outputs, batch["y"], batch["mask"])
+            #     # if torch.is_tensor(metric_value):
+            #     #     metric_value = metric_value.detach().item()
+            #     running.update(metric_name, metric_value, n=batch["x_full"].size(0))
 
         n_batches += 1
 
@@ -234,121 +268,125 @@ def train_one_epoch_debug_time(
 ######### TBPTT ###############
 
 
-def train_one_epoch_tbptt(model, loader, optimizer, loss_fn, metric_fns, device, cluster, grad_clip_norm=None):
-    model.train()
+def train_one_epoch_tbptt(*args, **kwargs):
+    raise NotImplementedError("TBPTT is not currently wired with TrainingObjective.")
 
-    running = EpochTracker(metric_names=list(metric_fns.keys()),device=device)
 
-    for batch in loader:
-        batch = move_batch_to_device(batch, device)
+# def train_one_epoch_tbptt(model, loader, optimizer, objective, loss_fn, metric_fns, device, chunk_len, grad_clip_norm=None):
+#     model.train()
 
-        optimizer.zero_grad(set_to_none=True)
+#     running = EpochTracker(metric_names=list(metric_fns.keys()),device=device)
 
-        outputs = model(batch,state=state, return_state=True     # dans le batch y a "x_full","x_context","lengths","mask"
-        )["preds"]
+#     for batch in loader:
+#         batch = move_batch_to_device(batch, device)
 
-        loss = loss_fn(outputs, batch["y"], batch["mask"])
-        loss.backward()
+#         optimizer.zero_grad(set_to_none=True)
+
+#         outputs = model(batch,state=state, return_state=True     # dans le batch y a "x_full","x_context","lengths","mask"
+#         )
+
+#         loss = objective(outputs, batch, epoch=None)
+#         loss.backward()
 
         
-        if grad_clip_norm is not None:
-            torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip_norm)
+#         if grad_clip_norm is not None:
+#             torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip_norm)
 
-        optimizer.step()
+#         optimizer.step()
         
         
-        with torch.no_grad():
-            # From here we can detach() all (nothing will update the loss for optimizer)
-            running.update("loss", loss, n=batch["x_full"].size(0))
+#         with torch.no_grad():
+#             # From here we can detach() all (nothing will update the loss for optimizer)
+#             running.update("loss", loss, n=batch["x_full"].size(0))
 
-            for metric_name, metric_fn in metric_fns.items():
-                metric_value = metric_fn(outputs, batch["y"], batch["mask"])
-                running.update(metric_name, metric_value, n=batch["x_full"].size(0))
+#             for metric_name, metric_fn in metric_fns.items():
+#                 metric_value = metric_fn(outputs["preds"], batch["y"], batch["mask"])
+#                 running.update(metric_name, metric_value, n=batch["x_full"].size(0))
 
-    return running.compute()
-
-
+#     return running.compute()
 
 
-def train_one_epoch_tbptt(
-    model,
-    loader,
-    optimizer,
-    loss_fn,
-    metric_fns,
-    device,
-    chunk_len,
-    grad_clip_norm=None,
-):
-    model.train()
-    running = EpochTracker(metric_names=list(metric_fns.keys()),device=device)
-
-    for batch in loader:
-        batch = move_batch_to_device(batch, device)
-
-        # état récurrent transporté entre chunks d'un même batch
-        state = None
-
-        T = batch["x_full"].size(1)
-
-        for start in range(0, T, chunk_len):
-            chunk_batch, raw_chunk_lengths, chunk_mask = _build_chunk_batch(
-                batch=batch,
-                start=start,
-                chunk_len=chunk_len,
-            )
-
-            # s'il n'y a plus aucune donnée valide dans ce chunk, on arrête
-            if not chunk_mask.any():
-                break
-
-            optimizer.zero_grad(set_to_none=True)
-
-            out = model(
-                chunk_batch,
-                state=state,
-                return_state=True,
-            )
-
-            preds = out["preds"]
-            new_state = out["final_state"]
-
-            # pour les séries "inactives" (chunk_length=0), on ne veut pas
-            # que le GRU mette à jour l'état sur le padding artificiel
-            active_mask = raw_chunk_lengths > 0
-            new_state = _restore_inactive_state(new_state, state, active_mask)
-
-            loss = loss_fn(preds, chunk_batch["y"], chunk_batch["mask"])
-            loss.backward()
-
-            if grad_clip_norm is not None:
-                torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip_norm)
-
-            optimizer.step()
-
-            # TBPTT = coupure du graphe entre chunks
-            state = _detach_state(new_state)
-
-            with torch.no_grad():
-                # pondération plus cohérente en TBPTT:
-                # nombre de pas valides plutôt que nombre de séries
-                n_valid = int(chunk_batch["mask"].sum().item())
-
-                running.update("loss", loss, n=n_valid)
-
-                preds_detached = preds.detach()
-                for metric_name, metric_fn in metric_fns.items():
-                    metric_value = metric_fn(
-                        preds_detached,
-                        chunk_batch["y"],
-                        chunk_batch["mask"],
-                    )
-                    running.update(metric_name, metric_value, n=n_valid)
-
-    return running.compute()
 
 
-def train_one_epoch_timed(model, loader, optimizer, loss_fn, metric_fns, device, grad_clip_norm=None):
+# def train_one_epoch_tbptt(
+#     model,
+#     loader,
+#     optimizer,
+#     objective,
+#     metric_fns,
+#     device,
+#     chunk_len,
+#     grad_clip_norm=None,
+# ):
+#     model.train()
+#     running = EpochTracker(metric_names=list(metric_fns.keys()),device=device)
+
+#     for batch in loader:
+#         batch = move_batch_to_device(batch, device)
+
+#         # état récurrent transporté entre chunks d'un même batch
+#         state = None
+
+#         T = batch["x_full"].size(1)
+
+#         for start in range(0, T, chunk_len):
+#             chunk_batch, raw_chunk_lengths, chunk_mask = _build_chunk_batch(
+#                 batch=batch,
+#                 start=start,
+#                 chunk_len=chunk_len,
+#             )
+
+#             # s'il n'y a plus aucune donnée valide dans ce chunk, on arrête
+#             if not chunk_mask.any():
+#                 break
+
+#             optimizer.zero_grad(set_to_none=True)
+
+#             out = model(
+#                 chunk_batch,
+#                 state=state,
+#                 return_state=True,
+#             )
+
+#             preds = out["preds"]
+#             new_state = out["final_state"]
+
+#             # pour les séries "inactives" (chunk_length=0), on ne veut pas
+#             # que le GRU mette à jour l'état sur le padding artificiel
+#             active_mask = raw_chunk_lengths > 0
+#             new_state = _restore_inactive_state(new_state, state, active_mask)
+
+#             loss = loss_fn(preds, chunk_batch["y"], chunk_batch["mask"])
+#             loss.backward()
+
+#             if grad_clip_norm is not None:
+#                 torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip_norm)
+
+#             optimizer.step()
+
+#             # TBPTT = coupure du graphe entre chunks
+#             state = _detach_state(new_state)
+
+#             with torch.no_grad():
+#                 # pondération plus cohérente en TBPTT:
+#                 # nombre de pas valides plutôt que nombre de séries
+#                 n_valid = int(chunk_batch["mask"].sum().item())
+
+#                 running.update("loss", loss, n=n_valid)
+
+#                 preds_detached = preds.detach()
+#                 for metric_name, metric_fn in metric_fns.items():
+#                     metric_value = metric_fn(
+#                         preds_detached,
+#                         chunk_batch["y"],
+#                         chunk_batch["mask"],
+#                     )
+#                     running.update(metric_name, metric_value, n=n_valid)
+
+#     return running.compute()
+
+
+def train_one_epoch_timed(model, loader, optimizer, objective, loss_fn, metric_fns, device, grad_clip_norm=None, epoch=None):
     model.train()
 
     running = EpochTracker(metric_names=list(metric_fns.keys()), device=device)
@@ -380,12 +418,12 @@ def train_one_epoch_timed(model, loader, optimizer, loss_fn, metric_fns, device,
 
         optimizer.zero_grad(set_to_none=True)
 
-        outputs = model(batch)["preds"]
+        outputs = model(batch)
         _sync_if_needed(device)
         t2 = time.perf_counter()
         timings["forward"] += t2 - t1
 
-        loss = loss_fn(outputs, batch["y"], batch["mask"])
+        loss, loss_logs = objective(outputs, batch, epoch=epoch)
         loss.backward()
 
         if grad_clip_norm is not None:
@@ -401,12 +439,15 @@ def train_one_epoch_timed(model, loader, optimizer, loss_fn, metric_fns, device,
         timings["optimizer"] += t4 - t3
 
         with torch.no_grad():
-            running.update("loss", loss, n=batch["x_full"].size(0))
+            _update_running_logs(
+                running=running,
+                loss_logs=loss_logs,
+                metric_fns=metric_fns,
+                outputs=outputs,
+                batch=batch,
+                n=batch["x_full"].size(0),
+            )
             _update_padding_stats(padding_stats, batch)
-
-            for metric_name, metric_fn in metric_fns.items():
-                metric_value = metric_fn(outputs, batch["y"], batch["mask"])
-                running.update(metric_name, metric_value, n=batch["x_full"].size(0))
 
         end_prev = time.perf_counter()
 

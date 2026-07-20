@@ -16,6 +16,7 @@ import torch
 import yaml
 
 
+from hi_extrapolation_model.trainers.losses import TrainingObjective
 from hi_extrapolation_model.utils.config_utils import load_yaml
 from hi_extrapolation_model.dataset.pipeline import preprocess_fleet_frames
 from hi_extrapolation_model.dataset.engine_dataset import EngineDataset
@@ -23,7 +24,7 @@ from hi_extrapolation_model.dataset.factories import build_dataloader
 from hi_extrapolation_model.models.factories import build_model
 from hi_extrapolation_model.trainers.trainer import Trainer, TrainerConfig
 from hi_extrapolation_model.utils.device_utils import resolve_device
-from hi_extrapolation_model.trainers.factories import build_callbacks,build_optimizer, build_scheduler,build_metrics
+from hi_extrapolation_model.trainers.factories import build_callbacks, build_objective,build_optimizer, build_scheduler,build_metrics
 
 
 def main() -> None:
@@ -88,9 +89,15 @@ def main() -> None:
             str(Path(cfg["paths"]["logs_dir"]) / "benchmark_epochs.csv"),
         ),
     )
+    import torch.nn as nn
+    
+    objective = build_objective(
+      cfg["training"].get("objective"),
+    )
+    
+    trainable = torch.nn.ModuleList([model, objective])
 
-
-    optimizer = build_optimizer(model, cfg["training"]["optimizer"])
+    optimizer = build_optimizer(trainable, cfg["training"]["optimizer"])
     
 
     scheduler = build_scheduler(
@@ -109,7 +116,8 @@ def main() -> None:
     trainer = Trainer(
         model=model,
         optimizer=optimizer,
-        loss_fn=model.masked_mse_loss,
+        objective=objective,
+        loss_fn=None,  # Loss is computed by the objective; loss_fn is not used directly
         metric_fns=metrics_fns,
         scheduler=scheduler,
         callbacks=callbacks,

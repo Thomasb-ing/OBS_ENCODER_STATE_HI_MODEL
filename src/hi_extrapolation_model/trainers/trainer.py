@@ -4,6 +4,7 @@ from pathlib import Path
 from dataclasses import dataclass
 from .loops import train_one_epoch,train_one_epoch_tbptt,train_one_epoch_debug_time, train_one_epoch_timed, evaluate_one_epoch
 from .utils import save_checkpoint
+from .losses import CallablePredictionLoss
 
 @dataclass
 class TrainerConfig:
@@ -32,7 +33,8 @@ class Trainer:
         self,
         model,
         optimizer,
-        loss_fn,
+        objective=None,
+        loss_fn=None,
         metric_fns=None,
         scheduler=None,
         early_stopping=None,
@@ -42,6 +44,11 @@ class Trainer:
         self.model = model
         self.optimizer = optimizer
         self.loss_fn = loss_fn
+        if objective is None:
+            if loss_fn is None:
+                raise ValueError("Trainer requires either objective or loss_fn.")
+            objective = CallablePredictionLoss(loss_fn)
+        self.objective = objective
         self.metric_fns = metric_fns or {}
         self.scheduler = scheduler
         self.config = config or TrainerConfig(epochs=1)
@@ -52,6 +59,7 @@ class Trainer:
         self.should_stop = False
         self.device = self.config.device
         self.model.to(self.device)
+        self.objective.to(self.device)
 
         self.best_score = None
         self.history = {
@@ -69,31 +77,37 @@ class Trainer:
                     model=self.model,
                     loader=train_loader,
                     optimizer=self.optimizer,
+                    objective=self.objective,
                     loss_fn=self.loss_fn,
                     metric_fns=self.metric_fns,
-                    device=self.device,
-                    chunk_len=self.config.tbptt_chunk_len,
-                    grad_clip_norm=self.config.grad_clip_norm,
+                        device=self.device,
+                        chunk_len=self.config.tbptt_chunk_len,
+                        grad_clip_norm=self.config.grad_clip_norm,
+                        epoch=epoch,
                     )
                 elif self.config.benchmark_enabled:
                     train_logs = train_one_epoch_timed(
                         model=self.model,
                         loader=train_loader,
                         optimizer=self.optimizer,
+                        objective=self.objective,
                         loss_fn=self.loss_fn,
                         metric_fns=self.metric_fns,
                         device=self.device,
                         grad_clip_norm=self.config.grad_clip_norm,
+                        epoch=epoch,
                     )
                 else:
                     train_logs = train_one_epoch(
                         model=self.model,
                         loader=train_loader,
                         optimizer=self.optimizer,
+                        objective=self.objective,
                         loss_fn=self.loss_fn,
                         metric_fns=self.metric_fns,
                         device=self.device,
                         grad_clip_norm=self.config.grad_clip_norm,
+                        epoch=epoch,
                     )
                 self._call_callbacks("on_epoch_end", epoch, train_logs)
 
@@ -108,6 +122,8 @@ class Trainer:
                         loss_fn=self.loss_fn,
                         metric_fns=self.metric_fns,
                         device=self.device,
+                        objective=self.objective,
+                        epoch=epoch,
                     )
                     self.history["val_loss"].append(val_logs["loss"])
                     self._maybe_save_best(epoch, val_logs)
@@ -132,6 +148,7 @@ class Trainer:
             loss_fn=self.loss_fn,
             metric_fns=self.metric_fns,
             device=self.device,
+            objective=self.objective,
         )
 
 
@@ -181,6 +198,7 @@ class Trainer:
                 optimizer=self.optimizer,
                 scheduler=self.scheduler,
                 epoch=epoch,
+                objective=self.objective,
                 best_score=self.best_score,
                 monitor=self.config.monitor,
                 monitor_mode=self.config.monitor_mode,
@@ -204,6 +222,7 @@ class Trainer:
                     optimizer=self.optimizer,
                     scheduler=self.scheduler,
                     epoch=epoch,
+                    objective=self.objective,
                     best_score=self.best_score,
                     monitor=self.config.monitor,
                     monitor_mode=self.config.monitor_mode,

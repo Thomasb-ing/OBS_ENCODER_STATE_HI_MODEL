@@ -1,5 +1,8 @@
 
 import torch
+import torch.nn as nn
+
+from hi_extrapolation_model.trainers.losses import MaskedMSELoss, TrainingObjective, LatentTransitionLoss
 
 from .callbacks import EarlyStopping, TensorBoardLogger
 from .metrics import METRICS
@@ -20,6 +23,17 @@ SCHEDULER_ALIASES = {
     "cosine": "CosineAnnealingLR",
     "cosine_annealing": "CosineAnnealingLR",
     "reduce_on_plateau": "ReduceLROnPlateau",
+}
+
+LOSS_REGISTRY = {
+    "masked_mse": MaskedMSELoss,
+    "latent_transition": LatentTransitionLoss,
+}
+LOSS_ALIASES = {
+    "mse": "masked_mse",
+    "masked_mse_loss": "masked_mse",
+    "transition": "latent_transition",
+    "latent_transition_loss": "latent_transition",
 }
 
 
@@ -70,6 +84,55 @@ def build_optimizer(model: torch.nn.Module, cfg: dict) -> torch.optim.Optimizer:
         model.parameters(),
         **optimizer_kwargs,
     )
+
+
+
+
+# LOSS BUILDERS
+
+def build_loss(cfg: dict) -> nn.Module:
+    cfg = cfg or {}
+    name = cfg.get("name", "masked_mse")
+    name = _canonical_name(name, LOSS_ALIASES)
+
+    if name not in LOSS_REGISTRY:
+        raise ValueError(f"Unsupported loss: {name}. Available: {sorted(LOSS_REGISTRY)}")
+
+    loss_cls = LOSS_REGISTRY[name]
+
+    params = {
+        key: _coerce_config_value(value)
+        for key, value in cfg.get("params", {}).items()
+    }
+
+    for key in ["weight", "warmup_epochs", "rampup_epochs"]:
+        if key in cfg:
+            params[key] = _coerce_config_value(cfg[key])
+
+    return loss_cls(**params)
+
+
+
+def build_objective(cfg: dict | None) -> TrainingObjective:
+    cfg = cfg or {}
+
+    primary_cfg = cfg.get("primary", {"name": "masked_mse"})
+    primary_loss = build_loss(primary_cfg)
+
+    auxiliary_losses = {}
+
+    for logical_name, aux_cfg in cfg.get("auxiliary", {}).items():
+        if not aux_cfg or not aux_cfg.get("enabled", False):
+            continue
+
+        auxiliary_losses[logical_name] = build_loss(aux_cfg)
+
+    return TrainingObjective(
+        primary_loss=primary_loss,
+        auxiliary_losses=auxiliary_losses,
+    )
+
+
 
 
 
@@ -144,9 +207,6 @@ def build_metrics(metrics_cfg: list[str] | dict | None) -> dict[str, callable]:
         metric_fns[metric_name] = METRICS[metric_name]
 
     return metric_fns
-
-
-
 
 
 # SECTION DES CALLBACKS
