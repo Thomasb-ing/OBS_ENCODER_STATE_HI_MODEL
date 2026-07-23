@@ -71,12 +71,34 @@ def latent_transition_loss(z, context, mask, transition_model, tau=1):
 
 
 class LatentTransitionLoss(LossModule):
-    def __init__(self, state_dim, context_dim, hidden_dim, weight=1.0, warmup_epochs=0, rampup_epochs=0,tau=1,eps=1e-8,delta=0.05,lambda_markov=1.0):
+    def __init__(
+        self,
+        state_dim,
+        context_dim,
+        hidden_dim=64,
+        layers=2,
+        dropout=0.05,
+        gamma=0.1,
+        weight=1.0,
+        warmup_epochs=0,
+        rampup_epochs=0,
+        tau=1,
+        eps=1e-8,
+        delta=0.05,
+        lambda_markov=1.0,
+    ):
         super().__init__()
         self.weight = float(weight)
         self.warmup_epochs = int(warmup_epochs)
         self.rampup_epochs = int(rampup_epochs)
-        self.transition = ResidualLatentTransition(state_dim, context_dim, hidden_dim)
+        self.transition = ResidualLatentTransition(
+            state_dim=state_dim,
+            context_dim=context_dim,
+            hidden_dim=hidden_dim,
+            layers=layers,
+            dropout=dropout,
+            gamma=gamma,
+        )
         self.tau = int(tau)
         self.eps = float(eps)
         self.delta = float(delta)

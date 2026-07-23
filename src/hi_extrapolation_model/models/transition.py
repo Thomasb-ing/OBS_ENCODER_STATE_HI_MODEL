@@ -3,16 +3,52 @@ import torch.nn as nn
 
 
 class ResidualLatentTransition(nn.Module):
-    def __init__(self, state_dim, context_dim, hidden_dim):
+    def __init__(
+        self,
+        state_dim,
+        context_dim,
+        hidden_dim=64,
+        layers=2,
+        dropout=0.05,
+        gamma=0.1,
+    ):
         super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(state_dim + context_dim, hidden_dim),
-            nn.ReLU(),
-            nn.Linear(hidden_dim, state_dim)
-        )
+        layers = int(layers)
+        hidden_dim = int(hidden_dim)
+        dropout = float(dropout)
+
+        in_dim = state_dim + context_dim
+        if layers <= 1 or hidden_dim <= 0:
+            self.net = nn.Linear(in_dim, state_dim)
+        else:
+            modules = [
+                nn.Linear(in_dim, hidden_dim),
+                nn.GELU(),
+                nn.LayerNorm(hidden_dim),
+            ]
+            if dropout > 0:
+                modules.append(nn.Dropout(p=dropout))
+
+            for _ in range(layers - 2):
+                modules.extend(
+                    [
+                        nn.Linear(hidden_dim, hidden_dim),
+                        nn.GELU(),
+                        nn.LayerNorm(hidden_dim),
+                    ]
+                )
+                if dropout > 0:
+                    modules.append(nn.Dropout(p=dropout))
+
+            modules.append(nn.Linear(hidden_dim, state_dim))
+            self.net = nn.Sequential(*modules)
+
+        self.gamma = float(gamma)
+
     def forward(self, z_t, c_next):
-        delta = self.net(torch.cat([z_t, c_next], dim=-1))
-        return z_t + delta
+        x = torch.cat([z_t, c_next], dim=-1)
+        delta = self.net(x)
+        return z_t + self.gamma * delta
 
 
 class HistoryLatentTransition(nn.Module):
