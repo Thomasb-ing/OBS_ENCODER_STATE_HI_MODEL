@@ -2,7 +2,16 @@
 import torch
 import torch.nn as nn
 
-from hi_extrapolation_model.trainers.losses import MaskedMSELoss, TrainingObjective, LatentTransitionLoss
+from hi_extrapolation_model.trainers.losses import (
+    DictionaryAlphaSmoothnessLoss,
+    DictionaryAtomDiversityLoss,
+    DictionaryDynamicsLoss,
+    DictionaryMonotonicityLoss,
+    DictionarySparsityLoss,
+    LatentTransitionLoss,
+    MaskedMSELoss,
+    TrainingObjective,
+)
 
 from .callbacks import EarlyStopping, TensorBoardLogger
 from .metrics import METRICS
@@ -28,12 +37,27 @@ SCHEDULER_ALIASES = {
 LOSS_REGISTRY = {
     "masked_mse": MaskedMSELoss,
     "latent_transition": LatentTransitionLoss,
+    "dictionary_dynamics": DictionaryDynamicsLoss,
+    "dictionary_sparsity": DictionarySparsityLoss,
+    "dictionary_atom_diversity": DictionaryAtomDiversityLoss,
+    "dictionary_alpha_smoothness": DictionaryAlphaSmoothnessLoss,
+    "dictionary_monotonicity": DictionaryMonotonicityLoss,
 }
 LOSS_ALIASES = {
     "mse": "masked_mse",
     "masked_mse_loss": "masked_mse",
     "transition": "latent_transition",
     "latent_transition_loss": "latent_transition",
+    "dictionary_dynamics_loss": "dictionary_dynamics",
+    "dict_dynamics": "dictionary_dynamics",
+    "dictionary_sparsity_loss": "dictionary_sparsity",
+    "dict_sparsity": "dictionary_sparsity",
+    "dictionary_atom_diversity_loss": "dictionary_atom_diversity",
+    "dict_atom_diversity": "dictionary_atom_diversity",
+    "dictionary_alpha_smoothness_loss": "dictionary_alpha_smoothness",
+    "dict_alpha_smoothness": "dictionary_alpha_smoothness",
+    "dictionary_monotonicity_loss": "dictionary_monotonicity",
+    "dict_monotonicity": "dictionary_monotonicity",
 }
 
 

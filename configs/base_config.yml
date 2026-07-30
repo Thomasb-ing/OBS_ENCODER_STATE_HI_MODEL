@@ -94,7 +94,7 @@ data_split:
   who: by_entier_engine
 
 model:
-  name: model_test
+  name: model_dic_latent
   params:
     full_input_key: x_full
     context_input_key: x_context
@@ -109,10 +109,21 @@ backbone:
     num_layers: 2
     dropout: 0.1
 
+
+representationlatent:
+  name: dictionary
+  params:
+    latent_dim: ${backbone.params.hidden_dim}
+    context_dim: ${head.params.context_dim}
+    n_degradation_atoms: 16                         # nombre de directions d'usure
+    hidden_dim: 64                                  # correspond à l'hiden dim des NN pour construire les poids alpha
+    sparsity_mode: topk
+    topk: 3
+
 head:
   name: film
   params:
-    state_dim: 30
+    state_dim: ${backbone.params.hidden_dim}
     context_dim: 18
     hidden_dim: 32
     out_dim: 1
@@ -129,7 +140,7 @@ training:
 
     auxiliary:
       latent_transition:
-        enabled: true
+        enabled: false
         name: latent_transition
         weight: 0.05
         warmup_epochs: 5
@@ -138,7 +149,55 @@ training:
           state_dim: ${backbone.params.hidden_dim}
           context_dim: ${head.params.context_dim}
           hidden_dim: 64
-          tau: 0
+          tau: 1
+
+      dictionary_dynamics:
+        enabled: true
+        name: dictionary_dynamics
+        weight: 0.05
+        warmup_epochs: 5
+        rampup_epochs: 5
+        params: {}
+
+      dictionary_sparsity:
+        enabled: true
+        name: dictionary_sparsity
+        weight: 0.001
+        warmup_epochs: 5
+        rampup_epochs: 5
+        params:
+          mode: l1_alpha
+
+      dictionary_atom_diversity:
+        enabled: false
+        name: dictionary_atom_diversity
+        weight: 0.001
+        warmup_epochs: 5
+        rampup_epochs: 5
+        params:
+          mode: squared_cosine
+          margin: 0.0
+
+      dictionary_alpha_smoothness:
+        enabled: false
+        name: dictionary_alpha_smoothness
+        weight: 0.001
+        warmup_epochs: 5
+        rampup_epochs: 5
+        params:
+          target: alpha
+          mode: l1
+          beta: 1.0
+
+      dictionary_monotonicity:
+        enabled: false
+        name: dictionary_monotonicity
+        weight: 0.001
+        warmup_epochs: 5
+        rampup_epochs: 5
+        params:
+          target: alpha_sum
+          margin: 0.0
 
       decorrelation:
         enabled: false
@@ -148,7 +207,6 @@ training:
         rampup_epochs: 5
         params:
           mode: correlation
-          eps: 1e-8
           delta: 0.05
           lambda_markov: 1.0
           eps: 1.0e-8

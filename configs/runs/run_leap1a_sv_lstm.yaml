@@ -4,41 +4,58 @@ experiment:
   seed: 42
   detect_anomaly: true
 
-paths:
-  project_root: /home/s623977/TRAVAIL/reverse/
-  data_root: /home/s623977/TRAVAIL/reverse/data/
-  tensorboard_root: tensorboard/
-  model_output_dir: /home/s623977/TRAVAIL/reverse/data/models/DATA/
+# paths:
+#   project_root: /home/s623977/TRAVAIL/reverse/
+#   data_root: /home/s623977/TRAVAIL/reverse/data/
+#   tensorboard_root: tensorboard/
+#   model_output_dir: /home/s623977/TRAVAIL/reverse/data/models/DATA/
 
-imports:
-  src_subdir: src/
-  dataset_class: SA_LSTM.model.model_composite.EngineDataLoader.EngineDataLoaderStatemodif
-  model_class: SA_LSTM.model.model_composite.FlightConsoRec.FlightConsoRecState
-  trainer_class: SA_LSTM.model.model_composite.trainer_model.trainer
+# imports:
+#   src_subdir: src/
+#   dataset_class: SA_LSTM.model.model_composite.EngineDataLoader.EngineDataLoaderStatemodif
+#   model_class: SA_LSTM.model.model_composite.FlightConsoRec.FlightConsoRecState
+#   trainer_class: SA_LSTM.model.model_composite.trainer_model.trainer
 
-fleet:
-  train_fleet: /home/s623977/TRAVAIL/reverse/data/validation/LEAP-1A_cut_train_data.pkl
-  validation_fleet: /home/s623977/TRAVAIL/reverse/data/validation/LEAP-1A_cut_validation_data.pkl
+fleet_no_process:
+  # fleet: c:/SafApp/WORK/REVERSE/data/new_table_leap_per_year/dico_data2016-2025_07_29_fullcol.pkl
+  fleet: c:/Users/Thomas Binet/Documents/Thèse/CODING/REVERSE/data/new_table_leap_per_year/dico_data2016-2025_07_29_fullcol.pkl
+  # train_fleet: /home/s623977/TRAVAIL/reverse/data/validation/LEAP-1A_cut_train_data.pkl
+  # validation_fleet: /home/s623977/TRAVAIL/reverse/data/validation/LEAP-1A_cut_validation_data.pkl
 
 features:
   all_features:
     - snapshot.zxm
-    - snapshot.tat_eng
     - snapshot.ztoil
     - snapshot.zpoil
     - snapshot.zpcn25
     - snapshot.zt25
     - snapshot.zt3
     - snapshot.zt49
-  predict_features:
+    - snapshot.zps1a
+    - snapshot.zpcn12
     - snapshot.tat_eng
-    - snapshot.zpcn25
-    - snapshot.zt25
-    - snapshot.zt3
+    - flights_enriched.departure_metar_temp_f
+    - flights_enriched.departure_metar_pressure
+    - flights_enriched.departure_metar_rel_humidity
+    - flights_enriched.departure_metar_wind_speed
+    - flights_enriched.departure_metar_wind_dir
+    - flights_enriched.arrival_metar_temp_f
+    - flights_enriched.arrival_metar_pressure
+    - flights_enriched.arrival_metar_rel_humidity
+    - flights_enriched.arrival_metar_wind_speed
+    - flights_enriched.arrival_metar_wind_dir
+    - flights_enriched.ammonia
+    - flights_enriched.ammonium
+    - flights_enriched.black_carbon
+    - flights_enriched.mass_fraction_cloud_ice_water
+    - flights_enriched.relative_humidity
+  predict_features:
+    # - snapshot.zpcn25
+    # - snapshot.zt25
+    # - snapshot.zt3
     - snapshot.zt49
   drop_features:
     - snapshot.zxm
-    - snapshot.tat_eng
     - snapshot.ztoil
     - snapshot.zpoil
     - snapshot.zpcn25
@@ -46,6 +63,7 @@ features:
     - snapshot.zt3
     - snapshot.zt49
   context_features:
+    - snapshot.tat_eng
     - snapshot.zps1a
     - snapshot.zpcn12
     - flights_enriched.departure_metar_temp_f
@@ -64,31 +82,68 @@ features:
     - flights_enriched.mass_fraction_cloud_ice_water
     - flights_enriched.relative_humidity
 
+preprocessing:
+  features: 
+    - snapshot.flght_msg_strt_dttm
+    - snapshot.src_tl_num
+  type_col_all_feature: float32
+  min_length: 300
+  max_length: 15000
+  split_by_contiguous_tail: True
+  tail_column: snapshot.src_tl_num
+  sort_by: snapshot.flght_msg_strt_dttm
+
+
+data_split:
+  random_seed: 42
+  train_ratio: 0.60
+  valid_ratio: 0.25
+  test_ratio: 0.15
+  who: basic
+
+
+
 model:
-  type: FlightConsoRecState
-  D_in: 25
-  D_hidden: 100
-  D_hidden_attention: 25
-  D_hidden_state: 40
-  nbComponents: 1
-  maxMemory: 2000
-  nbLSTM: 1
-  RNN_type: LSTM
-  gauss_or_not: false
-  L0_reg: false
-  engine_data_modif: false
-  linear_model: null
-  categorisation_etat: null
-  rec_lstm_init: 0
-  CNN: null
-  oneMLP: false
+  name: model_test
+  params:
+    full_input_key: x_full
+    context_input_key: x_context
+
+
+encoder: null
+
+
+backbone:
+  name: gru
+  params:
+    input_dim: 25
+    hidden_dim: 70
+    num_layers: 2
+    dropout: 0.1
+
+
+
+head:
+  name: mlp_regression
+  params:
+    in_dim: 88   # hidden_dim + dim_feature_context (18)
+    hidden_dim: 64
+    out_dim: 1
+    dropout: 0.1
+
+
 
 training:
-  epochs: 20000
-  batch_size: 1
-  learning_rate: 0.001
+  epochs: 10
+  batch_size: 64
+  lr: 0.01
   print_freq: 100
   resume: ""
+
+normalization:
+  apply: true
+#  PATH_norm: c:/SafApp/WORK/REVERSE/data/validation/metadata_normalizer.pkl
+  PATH_norm: c:/Users/Thomas Binet/Documents/Thèse/CODING/OBS_ENCODER_STATE_HI_MODEL/configs/runs/metadata_normalizer.pkl
 
 artifacts:
   metadata_parquet: /home/s623977/TRAVAIL/reverse/data/models/SA-LSTM-TRAINING-METADATA.parquet

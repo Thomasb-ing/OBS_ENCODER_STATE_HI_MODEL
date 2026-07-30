@@ -14,9 +14,10 @@ from .backbones.identity import IdentityBackbone
 
 from .heads.mlp import LinearConcatRegressor, MLPConcatRegressor, AdditiveHead, BilinearLowRankHead,ContextProjectorHead, FilmHead
 
-from .model import ModelTest
-from .model import ModelContextOnly
-from .model import ModelStateOnly
+from .latentrepresentation.dictionnarylearning import DictionnaryRepresentation
+
+from .model import ModelTest, ModelDicLearning, ModelContextOnly, ModelStateOnly
+
 ENCODER_REGISTRY = {
     # "mlp": MLPEncoder,
     "identity": IdentityEncoder,
@@ -42,9 +43,13 @@ HEAD_REGISTRY = {
     "film": FilmHead,
 }
 
+LATENT_REPRESENTATION_REGISTRY = {
+    "dictionary" : DictionnaryRepresentation
+}
 
 MODEL_REGISTRY = {
     "model_test": ModelTest,
+    "model_dic_latent": ModelDicLearning,
     "ModelContextOnly": ModelContextOnly,
     "ModelStateOnly": ModelStateOnly,
 }
