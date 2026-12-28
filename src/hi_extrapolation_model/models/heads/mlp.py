@@ -34,6 +34,30 @@ class MLPConcatRegressor(nn.Module):
         return self.net(x)
 
 
+class MLPStateRegressor(nn.Module):
+    """Timestep-wise MLP regressor using only the latent state."""
+
+    def __init__(self, in_dim: int, hidden_dim: int, out_dim: int, dropout: float = 0.1):
+        super().__init__()
+
+        self.net = nn.Sequential(
+            nn.Linear(in_dim, hidden_dim),
+            nn.LayerNorm(hidden_dim),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(hidden_dim, hidden_dim),
+            nn.LayerNorm(hidden_dim),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(hidden_dim, out_dim),
+        )
+
+    def forward(self, state, context=None, mask=None) -> torch.Tensor:
+        if state is None:
+            raise ValueError("MLPStateRegressor requires a latent state tensor.")
+        return self.net(state)
+
+
 class LinearConcatRegressor(nn.Module):
     """
     Regression timestep-wise minimale:

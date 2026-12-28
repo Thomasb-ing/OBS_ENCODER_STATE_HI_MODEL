@@ -23,6 +23,83 @@ class MaskedMSELoss(LossModule):
         return loss, {"pred_loss": loss}
 
 
+class RULAuxiliaryLoss(LossModule):
+    """Train a small probe from the latent state to the capped RUL target.
+
+    The probe is part of the objective, hence its parameters are optimized by
+    the same optimizer as the model. The prediction is normalized by ``cap``
+    to keep this auxiliary term numerically comparable to the prediction MSE.
+    """
+
+    def __init__(
+        self,
+        state_dim,
+        weight=1.0,
+        cap=130.0,
+        hidden_dim=0,
+        dropout=0.0,
+        warmup_epochs=0,
+        rampup_epochs=0,
+        target_key="rul_eff",
+    ):
+        super().__init__()
+        self.weight = float(weight)
+        self.cap = float(cap)
+        self.warmup_epochs = int(warmup_epochs)
+        self.rampup_epochs = int(rampup_epochs)
+        self.target_key = target_key
+        state_dim = int(state_dim)
+        hidden_dim = int(hidden_dim)
+        if hidden_dim > 0:
+            self.head = nn.Sequential(
+                nn.Linear(state_dim, hidden_dim),
+                nn.ReLU(),
+                nn.Dropout(float(dropout)),
+                nn.Linear(hidden_dim, 1),
+            )
+        else:
+            self.head = nn.Linear(state_dim, 1)
+
+    def current_weight(self, epoch):
+        if epoch is None:
+            return self.weight
+        if epoch <= self.warmup_epochs:
+            return 0.0
+        if self.rampup_epochs <= 0:
+            return self.weight
+        step = min(epoch - self.warmup_epochs, self.rampup_epochs)
+        return self.weight * step / self.rampup_epochs
+
+    def forward(self, outputs, batch, epoch=None):
+        z = outputs.get("backbone_out")
+        target = batch.get(self.target_key)
+        mask = batch.get("mask")
+        if z is None:
+            raise ValueError("RULAuxiliaryLoss requires outputs['backbone_out'].")
+        if target is None:
+            raise ValueError(
+                f"RULAuxiliaryLoss requires batch['{self.target_key}']; "
+                "ensure the dataset contains a RUL column."
+            )
+        pred = self.head(z).squeeze(-1)
+        valid = mask & torch.isfinite(target)
+        target_norm = target / self.cap
+        if not valid.any():
+            loss = z.sum() * 0.0
+            rmse = loss
+        else:
+            error = pred - target_norm
+            loss = error[valid].square().mean()
+            rmse = (error[valid].square().mean().sqrt() * self.cap).detach()
+        weight = self.current_weight(epoch)
+        outputs["rul_pred"] = pred * self.cap
+        return weight * loss, {
+            "rul_aux_loss": loss,
+            "rul_aux_rmse": rmse,
+            "rul_aux_weight": weight,
+        }
+
+
 class CallablePredictionLoss(LossModule):
     def __init__(self, loss_fn):
         super().__init__()
@@ -220,6 +297,118 @@ class DictionaryAtomDiversityLoss(LossModule):
             "dictionary_atom_mean_abs_cosine": mean_abs_cosine,
             "dictionary_atom_max_abs_cosine": max_abs_cosine,
         }
+
+
+class DictionaryUsageBalanceLoss(LossModule):
+    """Encourage the dictionary router to use atoms across the fleet.
+
+    This is a load-balancing regularizer: average atom usage over valid
+    batch/time positions is compared to a uniform distribution. For hard top-k
+    routers, use ``target="alpha_soft"`` to keep a useful gradient.
+    """
+
+    def __init__(
+        self,
+        weight=1.0,
+        warmup_epochs=0,
+        rampup_epochs=0,
+        target="alpha_soft",
+        mode="kl_uniform",
+        eps=1e-8,
+    ):
+        super().__init__()
+        self.weight = float(weight)
+        self.warmup_epochs = int(warmup_epochs)
+        self.rampup_epochs = int(rampup_epochs)
+        self.target = target
+        self.mode = mode
+        self.eps = float(eps)
+
+    def current_weight(self, epoch):
+        if epoch is None:
+            return self.weight
+        if epoch <= self.warmup_epochs:
+            return 0.0
+        if self.rampup_epochs <= 0:
+            return self.weight
+
+        ramp_step = min(epoch - self.warmup_epochs, self.rampup_epochs)
+        return self.weight * ramp_step / self.rampup_epochs
+
+    def _get_value(self, dictionary_out):
+        if self.target == "alpha":
+            return dictionary_out["alpha"].abs()
+        if self.target == "alpha_soft":
+            return dictionary_out["alpha_soft"].abs()
+        if self.target == "l0_probability":
+            return dictionary_out["l0_probability"]
+        if self.target == "gate":
+            return dictionary_out["gate"]
+        raise ValueError(f"Unknown dictionary usage balance target: {self.target}")
+
+    def _usage_distribution(self, value, mask):
+        if mask is not None:
+            value = value[mask]
+
+        if value.numel() == 0:
+            n_atoms = value.shape[-1]
+            return value.new_full((n_atoms,), 1.0 / max(n_atoms, 1))
+
+        per_step = value / value.sum(dim=-1, keepdim=True).clamp_min(self.eps)
+        usage = per_step.mean(dim=0)
+        return usage / usage.sum().clamp_min(self.eps)
+
+    def _balance_loss(self, usage):
+        n_atoms = usage.numel()
+        uniform = usage.new_full((n_atoms,), 1.0 / n_atoms)
+
+        if self.mode == "kl_uniform":
+            return (usage * (usage.clamp_min(self.eps).log() - uniform.log())).sum()
+        if self.mode == "squared_l2":
+            return n_atoms * (usage - uniform).pow(2).sum()
+        if self.mode == "cv_squared":
+            return usage.var(unbiased=False) / usage.mean().pow(2).clamp_min(self.eps)
+        raise ValueError(f"Unknown dictionary usage balance mode: {self.mode}")
+
+    def forward(self, outputs, batch, epoch=None):
+        dictionary_out = outputs.get("dictionary_out")
+        if dictionary_out is None:
+            raise ValueError("DictionaryUsageBalanceLoss requires outputs['dictionary_out'].")
+
+        mask = batch.get("mask")
+        value = self._get_value(dictionary_out)
+        usage = self._usage_distribution(value, mask)
+        balance_loss = self._balance_loss(usage)
+
+        usage_entropy = -(usage * usage.clamp_min(self.eps).log()).sum()
+        usage_perplexity = torch.exp(usage_entropy)
+        usage_max = usage.max()
+        usage_min = usage.min()
+
+        logs = {
+            "dictionary_usage_balance_loss": balance_loss,
+            "dictionary_usage_balance_weight": self.current_weight(epoch),
+            "dictionary_usage_entropy": usage_entropy,
+            "dictionary_usage_perplexity": usage_perplexity,
+            "dictionary_usage_max": usage_max,
+            "dictionary_usage_min": usage_min,
+        }
+
+        gate = dictionary_out.get("gate")
+        if gate is not None:
+            gate_usage = self._usage_distribution(gate, mask)
+            gate_entropy = -(gate_usage * gate_usage.clamp_min(self.eps).log()).sum()
+            logs.update(
+                {
+                    "dictionary_gate_usage_entropy": gate_entropy,
+                    "dictionary_gate_usage_perplexity": torch.exp(gate_entropy),
+                    "dictionary_gate_usage_max": gate_usage.max(),
+                    "dictionary_gate_usage_min": gate_usage.min(),
+                }
+            )
+
+        weight = self.current_weight(epoch)
+        return weight * balance_loss, logs
 
 
 class DictionaryAlphaSmoothnessLoss(LossModule):

@@ -316,7 +316,7 @@ class ModelStateOnly(nn.Module):
             debug=debug,
         )
 
-        preds = self.head(backbone_out)
+        preds = self.head(backbone_out, context=None, mask=mask)
 
         if mask is not None:
             preds = preds.masked_fill(~mask.unsqueeze(-1), 0.0)

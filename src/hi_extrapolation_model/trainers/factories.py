@@ -8,8 +8,10 @@ from hi_extrapolation_model.trainers.losses import (
     DictionaryDynamicsLoss,
     DictionaryMonotonicityLoss,
     DictionarySparsityLoss,
+    DictionaryUsageBalanceLoss,
     LatentTransitionLoss,
     MaskedMSELoss,
+    RULAuxiliaryLoss,
     TrainingObjective,
 )
 
@@ -36,16 +38,21 @@ SCHEDULER_ALIASES = {
 
 LOSS_REGISTRY = {
     "masked_mse": MaskedMSELoss,
+    "rul_auxiliary": RULAuxiliaryLoss,
     "latent_transition": LatentTransitionLoss,
     "dictionary_dynamics": DictionaryDynamicsLoss,
     "dictionary_sparsity": DictionarySparsityLoss,
     "dictionary_atom_diversity": DictionaryAtomDiversityLoss,
     "dictionary_alpha_smoothness": DictionaryAlphaSmoothnessLoss,
     "dictionary_monotonicity": DictionaryMonotonicityLoss,
+    "dictionary_usage_balance": DictionaryUsageBalanceLoss,
 }
 LOSS_ALIASES = {
     "mse": "masked_mse",
     "masked_mse_loss": "masked_mse",
+    "rul": "rul_auxiliary",
+    "rul_aux": "rul_auxiliary",
+    "rul_auxiliary_loss": "rul_auxiliary",
     "transition": "latent_transition",
     "latent_transition_loss": "latent_transition",
     "dictionary_dynamics_loss": "dictionary_dynamics",
@@ -58,6 +65,9 @@ LOSS_ALIASES = {
     "dict_alpha_smoothness": "dictionary_alpha_smoothness",
     "dictionary_monotonicity_loss": "dictionary_monotonicity",
     "dict_monotonicity": "dictionary_monotonicity",
+    "dictionary_usage_balance_loss": "dictionary_usage_balance",
+    "dict_usage_balance": "dictionary_usage_balance",
+    "usage_balance": "dictionary_usage_balance",
 }
 
 

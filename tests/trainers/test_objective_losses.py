@@ -104,6 +104,38 @@ def test_build_objective_uses_registry_aliases_and_exposes_auxiliary_params():
     assert sum(p.numel() for p in objective.parameters()) > 0
 
 
+def test_rul_auxiliary_loss_is_trainable_and_logged():
+    objective = build_objective(
+        {
+            "primary": {"name": "masked_mse"},
+            "auxiliary": {
+                "rul_aux": {
+                    "enabled": True,
+                    "name": "rul_auxiliary",
+                    "weight": 0.05,
+                    "params": {
+                        "state_dim": 2,
+                        "cap": 130,
+                        "hidden_dim": 4,
+                    },
+                }
+            },
+        }
+    )
+    z = torch.tensor([[[1.0, 0.0], [0.0, 1.0]]], requires_grad=True)
+    batch = {
+        "y": torch.zeros(1, 2, 1),
+        "rul_eff": torch.tensor([[130.0, 65.0]]),
+        "mask": torch.ones(1, 2, dtype=torch.bool),
+    }
+    loss, logs = objective({"preds": torch.zeros_like(batch["y"]), "backbone_out": z}, batch)
+    loss.backward()
+    assert loss.item() > 0.0
+    assert logs["rul_aux_weight"] == pytest.approx(0.05)
+    assert logs["rul_aux_rmse"].item() >= 0.0
+    assert any(p.grad is not None for p in objective.parameters())
+
+
 def test_latent_transition_loss_masks_pairs_and_detaches_target():
     z = torch.randn(1, 3, 2, requires_grad=True)
     context = torch.randn(1, 3, 1)

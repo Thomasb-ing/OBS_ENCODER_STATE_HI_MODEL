@@ -12,7 +12,7 @@ from .backbones.identity import IdentityBackbone
 # from .backbones.lstm import LSTMBackbone
 # from .backbones.transformer import TransformerBackbone
 
-from .heads.mlp import LinearConcatRegressor, MLPConcatRegressor, AdditiveHead, BilinearLowRankHead,ContextProjectorHead, FilmHead
+from .heads.mlp import LinearConcatRegressor, MLPConcatRegressor, MLPStateRegressor, AdditiveHead, BilinearLowRankHead,ContextProjectorHead, FilmHead
 
 from .latentrepresentation.dictionnarylearning import DictionnaryRepresentation
 
@@ -34,6 +34,7 @@ BACKBONE_REGISTRY = {
 HEAD_REGISTRY = {
     "linear_concat": LinearConcatRegressor,
     "mlp_concat": MLPConcatRegressor,
+    "mlp_state": MLPStateRegressor,
     # Legacy aliases kept for older configs and checkpoints metadata.
     "linear_regression": LinearConcatRegressor,
     "mlp_regression": MLPConcatRegressor,

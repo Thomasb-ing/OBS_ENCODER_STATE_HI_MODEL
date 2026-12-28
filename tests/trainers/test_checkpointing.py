@@ -4,7 +4,14 @@ from hi_extrapolation_model.trainers.trainer import Trainer, TrainerConfig
 import hi_extrapolation_model.trainers.trainer as trainer_module
 
 
-def _build_trainer(tmp_path, *, save_best=True, save_last=True):
+def _build_trainer(
+    tmp_path,
+    *,
+    save_best=True,
+    save_last=True,
+    last_freq=None,
+    save_epoch_snapshots=False,
+):
     model = torch.nn.Linear(1, 1)
     optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
 
@@ -22,6 +29,8 @@ def _build_trainer(tmp_path, *, save_best=True, save_last=True):
             checkpoint_dir=str(tmp_path),
             checkpoint_save_best=save_best,
             checkpoint_save_last=save_last,
+            checkpoint_save_epoch_snapshots=save_epoch_snapshots,
+            last_freq=last_freq,
         ),
     )
 
@@ -44,6 +53,19 @@ def test_checkpoint_last_is_saved_during_fit(tmp_path, monkeypatch):
     trainer.fit(train_loader=[None], val_loader=None)
 
     assert (tmp_path / "last.pt").exists()
+
+
+def test_checkpoint_epoch_snapshot_is_saved_when_enabled(tmp_path):
+    trainer = _build_trainer(
+        tmp_path,
+        last_freq=2,
+        save_epoch_snapshots=True,
+    )
+
+    trainer._maybe_save_last_checkpoint(epoch=2)
+
+    assert (tmp_path / "last.pt").exists()
+    assert (tmp_path / "epoch_0002.pt").exists()
 
 
 def test_checkpoint_contains_training_state_metadata(tmp_path):

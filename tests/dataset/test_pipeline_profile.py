@@ -73,3 +73,47 @@ def test_preprocess_fleet_frames_writes_dataset_build_profile(tmp_path):
     assert "preprocess_engine" in steps
     assert "normalizer_fit" in steps
     assert "convert_train_to_arrays" in steps
+
+
+def test_preprocess_fleet_frames_keeps_predefined_split(tmp_path):
+    fleet = {
+        "engine_train": _make_engine(6, "TAIL_A").assign(source_split="train"),
+        "engine_valid": _make_engine(6, "TAIL_B").assign(source_split="valid"),
+        "engine_test": _make_engine(6, "TAIL_C").assign(source_split="test"),
+    }
+    cfg = {
+        "features": {
+            "all_features": ["x1", "x2", "ctx"],
+            "context_features": ["ctx"],
+            "predict_features": ["target"],
+        },
+        "preprocessing": {
+            "features": ["time", "tail", "source_split"],
+            "type_col_all_feature": "float32",
+            "min_length": 1,
+            "max_length": 100,
+            "split_by_contiguous_tail": False,
+            "tail_column": "tail",
+            "sort_by": "time",
+        },
+        "normalization": {
+            "apply": True,
+            "PATH_norm": str(tmp_path / "normalizer.pkl"),
+        },
+        "data_split": {
+            "random_seed": 42,
+            "who": "predefined",
+            "split_column": "source_split",
+            "split_values": {
+                "train": "train",
+                "valid": "valid",
+                "test": "test",
+            },
+        },
+    }
+
+    fleet_train, fleet_valid, fleet_test = preprocess_fleet_frames(fleet, cfg)
+
+    assert list(fleet_train) == ["engine_train"]
+    assert list(fleet_valid) == ["engine_valid"]
+    assert list(fleet_test) == ["engine_test"]

@@ -31,6 +31,8 @@ class EngineDataset(Dataset):
                     "x_context": torch.tensor(item["x_context"], dtype=torch.float32),
                     "y": torch.tensor(item["y"], dtype=torch.float32),
                     "length": item["length"],
+                    **({"rul_eff": torch.tensor(item["rul_eff"], dtype=torch.float32)}
+                       if "rul_eff" in item else {}),
                 }
             )
 

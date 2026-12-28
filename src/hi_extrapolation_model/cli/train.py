@@ -81,6 +81,7 @@ def main() -> None:
         checkpoint_dir=checkpoint_cfg.get("dir", None),
         checkpoint_save_best=checkpoint_cfg.get("save_best", True),
         checkpoint_save_last=checkpoint_cfg.get("save_last", True),
+        checkpoint_save_epoch_snapshots=checkpoint_cfg.get("save_epoch_snapshots", False),
         last_freq=checkpoint_cfg.get("last_freq"),
         monitor_mode=cfg["training"]["trainer"].get("monitor_mode", "min"),
         benchmark_enabled=benchmark_cfg.get("enabled", False),

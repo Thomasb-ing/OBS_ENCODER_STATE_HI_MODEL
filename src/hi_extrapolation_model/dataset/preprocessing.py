@@ -61,12 +61,20 @@ def select_and_convert_engine_df_to_arrays(df, cfg):
     x_context = df[context_features].to_numpy(dtype=np.float32)[1:]
     y = df[predict_features].to_numpy(dtype=np.float32)[1:]
 
-    return {
+    # The latent state at index t is produced from df[t]. Keep the auxiliary
+    # RUL target on that same index; prediction/context remain aligned to t+1.
+    arrays = {
         "x_full": x_full,
         "x_context": x_context,
         "y": y,
         "length": len(y),
     }
+    if "rul" in df.columns:
+        rul_cap = float(cfg.get("preprocessing", {}).get("rul_cap", 130.0))
+        rul = df["rul"].to_numpy(dtype=np.float32)[:-1]
+        arrays["rul_eff"] = np.minimum(rul, rul_cap).astype(np.float32)
+
+    return arrays
 
 
 def _numeric_columns_are_compatible(df, columns, target_dtype):

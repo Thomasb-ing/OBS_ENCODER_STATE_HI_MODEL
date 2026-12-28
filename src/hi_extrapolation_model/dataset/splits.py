@@ -99,11 +99,68 @@ def get_fleet_from_id_list(fleet_dict, list_id):
             print(f"Splitting routing Warning: Engine ID {engine_id} specified for split not found in fleet data.")
     return fleet_sub
 
+
+def split_predefined(data_fleet, cfg):
+    split_column = cfg["data_split"].get("split_column", "split")
+    split_values = cfg["data_split"].get(
+        "split_values",
+        {
+            "train": "train",
+            "valid": "valid",
+            "test": "test",
+        },
+    )
+
+    reverse_values = {}
+    for split_name, raw_values in split_values.items():
+        if isinstance(raw_values, str):
+            raw_values = [raw_values]
+        for raw_value in raw_values:
+            reverse_values[str(raw_value).lower()] = split_name
+
+    split_ids = {
+        "train": [],
+        "valid": [],
+        "test": [],
+    }
+
+    for engine_id, df in data_fleet.items():
+        if split_column not in df.columns:
+            raise ValueError(f"Predefined split column '{split_column}' missing for {engine_id}.")
+
+        values = df[split_column].dropna().astype(str).str.lower().unique()
+        if len(values) != 1:
+            raise ValueError(
+                f"Predefined split column '{split_column}' must be constant for {engine_id}; "
+                f"got {list(values)}."
+            )
+
+        split_name = reverse_values.get(values[0])
+        if split_name is None:
+            raise ValueError(
+                f"Unknown predefined split value '{values[0]}' for {engine_id}. "
+                f"Expected one of {sorted(reverse_values)}."
+            )
+
+        if split_name not in split_ids:
+            raise ValueError(f"Unsupported predefined split target '{split_name}' for {engine_id}.")
+
+        split_ids[split_name].append(engine_id)
+
+    return (
+        get_fleet_from_id_list(data_fleet, split_ids["train"]),
+        get_fleet_from_id_list(data_fleet, split_ids["valid"]),
+        get_fleet_from_id_list(data_fleet, split_ids["test"]),
+    )
+
 def manage_split(data_fleet,cfg):
     '''Cette focntion va faire le split train/valid/test à partir de la config yaml, elle se base sur une config de ratio + ESN moteur dont les id seront forcément dans le test'''
 
     import random
     random.seed(cfg['data_split']['random_seed'])
+    if cfg['data_split']['who'] == 'predefined':
+        return split_predefined(data_fleet, cfg)
+
     train_ratio = cfg['data_split']['train_ratio']
     valid_ratio = cfg['data_split']['valid_ratio']
     test_ratio = cfg['data_split']['test_ratio']

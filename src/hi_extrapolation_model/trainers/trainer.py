@@ -18,6 +18,7 @@ class TrainerConfig:
     checkpoint_dir: str | None = None
     checkpoint_save_best: bool = True
     checkpoint_save_last: bool = True
+    checkpoint_save_epoch_snapshots: bool = False
     last_freq: int | None = None
     monitor: str = "loss"                                # désigne une clé des logs de validation, par exemple "loss" ou "accuracy"
     monitor_mode: str = "min"
@@ -216,7 +217,10 @@ class Trainer:
             # erreur
             raise ValueError("Checkpoint directory must be specified")
 
-        if (self.config.last_freq is not None and epoch % self.config.last_freq == 0) or epoch == self.config.epochs:
+        should_save_periodic = self.config.last_freq is not None and epoch % self.config.last_freq == 0
+        should_save_final = epoch == self.config.epochs
+
+        if should_save_periodic or should_save_final:
             save_checkpoint(
                     model=self.model,
                     optimizer=self.optimizer,
@@ -230,6 +234,21 @@ class Trainer:
                     config=self.config,
                 path=f"{self.config.checkpoint_dir}/last.pt",
             )
+
+            if self.config.checkpoint_save_epoch_snapshots and should_save_periodic:
+                save_checkpoint(
+                        model=self.model,
+                        optimizer=self.optimizer,
+                        scheduler=self.scheduler,
+                        epoch=epoch,
+                        objective=self.objective,
+                        best_score=self.best_score,
+                        monitor=self.config.monitor,
+                        monitor_mode=self.config.monitor_mode,
+                        history=self.history,
+                        config=self.config,
+                    path=f"{self.config.checkpoint_dir}/epoch_{epoch:04d}.pt",
+                )
         return
 
 

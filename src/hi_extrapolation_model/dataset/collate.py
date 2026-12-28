@@ -15,10 +15,18 @@ def engine_collate_fn(batch):
     x_context = pad_sequence(x_context_list, batch_first=True, padding_value=0.0)
     y = pad_sequence(y_list, batch_first=True, padding_value=0.0)
 
+    rul_eff = None
+    if all("rul_eff" in item for item in batch):
+        rul_eff = pad_sequence(
+            [item["rul_eff"] for item in batch],
+            batch_first=True,
+            padding_value=0.0,
+        )
+
     max_len = x_full.shape[1]
     mask = torch.arange(max_len).unsqueeze(0) < lengths.unsqueeze(1)
 
-    return {
+    result = {
         "engine_ids": engine_ids,
         "x_full": x_full,
         "x_context": x_context,
@@ -26,3 +34,6 @@ def engine_collate_fn(batch):
         "lengths": lengths,
         "mask": mask,
     }
+    if rul_eff is not None:
+        result["rul_eff"] = rul_eff
+    return result

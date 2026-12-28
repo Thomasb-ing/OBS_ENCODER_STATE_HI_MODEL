@@ -5,7 +5,7 @@ from pathlib import Path
 from hi_extrapolation_model.models.factories import build_model
 from hi_extrapolation_model.models.encoders.identity import IdentityEncoder
 from hi_extrapolation_model.models.backbones.gru import GRUBackbone
-from hi_extrapolation_model.models.heads.mlp import MLPConcatRegressor
+from hi_extrapolation_model.models.heads.mlp import MLPConcatRegressor, MLPStateRegressor
 
 
 CONFIG_PATH = Path(__file__).parent / "fixtures" / "config_model_test.yaml"
@@ -90,3 +90,45 @@ def test_scalar_regression_head_keeps_signal():
 
     assert out.shape == (3, 5, 1)
     assert torch.std(out) > 0
+
+
+def _state_only_cfg():
+    cfg = _load_cfg()
+    cfg["model"]["name"] = "ModelStateOnly"
+    cfg["backbone"]["params"]["hidden_dim"] = 30
+    cfg["head"] = {
+        "name": "mlp_state",
+        "params": {
+            "in_dim": 30,
+            "hidden_dim": 32,
+            "out_dim": 1,
+            "dropout": 0.0,
+        },
+    }
+    return cfg
+
+
+def test_state_only_model_uses_dedicated_head():
+    model = build_model(_state_only_cfg()).to("cpu")
+    model.eval()
+
+    assert isinstance(model.head, MLPStateRegressor)
+
+    batch = _build_test_batch()
+    output = model(batch, debug=True)
+
+    assert output["backbone_out"].shape == (2, 20, 30)
+    assert output["preds"].shape == (2, 20, 1)
+    assert torch.count_nonzero(output["preds"][1, 13:]) == 0
+
+
+def test_state_only_predictions_do_not_depend_on_context():
+    model = build_model(_state_only_cfg()).to("cpu")
+    model.eval()
+    batch = _build_test_batch()
+
+    first = model(batch)["preds"]
+    batch["x_context"] = torch.randn_like(batch["x_context"]) * 1000.0
+    second = model(batch)["preds"]
+
+    torch.testing.assert_close(first, second)
