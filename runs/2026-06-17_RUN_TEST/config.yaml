@@ -1,6 +1,6 @@
 experiment:
   name: TEST_RUN
-  dataset_name: dico_data2016-2025_07_29_fullcol.pkl
+  dataset_name: 
   seed: 42
   detect_anomaly: true
 
@@ -14,78 +14,75 @@ paths:
 
 
 fleet_no_process:
-  fleet: ${paths.data_dir}/dico_data2016-2025_07_29_fullcol.pkl
+  fleet: ${paths.data_dir}/
 
 features:
   all_features:
-    - snapshot.zxm
-    - snapshot.ztoil
-    - snapshot.zpoil
-    - snapshot.zpcn25
-    - snapshot.zt25
-    - snapshot.zt3
-    - snapshot.zt49
-    - snapshot.zps1a
-    - snapshot.zpcn12
-    - snapshot.tat_eng
-    - flights_enriched.departure_metar_temp_f
-    - flights_enriched.departure_metar_pressure
-    - flights_enriched.departure_metar_rel_humidity
-    - flights_enriched.departure_metar_wind_speed
-    - flights_enriched.departure_metar_wind_dir
-    - flights_enriched.arrival_metar_temp_f
-    - flights_enriched.arrival_metar_pressure
-    - flights_enriched.arrival_metar_rel_humidity
-    - flights_enriched.arrival_metar_wind_speed
-    - flights_enriched.arrival_metar_wind_dir
-    - flights_enriched.ammonia
-    - flights_enriched.ammonium
-    - flights_enriched.black_carbon
-    - flights_enriched.mass_fraction_cloud_ice_water
-    - flights_enriched.relative_humidity
+    - zxm
+    - ztoil
+    - zpoil
+    - zpcn25
+    - zt25
+    - zt3
+    - zt49
+    - zps1a
+    - zpcn12
+    - tat_eng
+    - departure_metar_temp_f
+    - departure_metar_pressure
+    - departure_metar_rel_humidity
+    - departure_metar_wind_speed
+    - departure_metar_wind_dir
+    - arrival_metar_temp_f
+    - arrival_metar_pressure
+    - arrival_metar_rel_humidity
+    - arrival_metar_wind_speed
+    - arrival_metar_wind_dir
+    - ammonia
+    - ammonium
+    - black_carbon
+    - mass_fraction_cloud_ice_water
+    - relative_humidity
   predict_features:
-    # - snapshot.zpcn25
-    # - snapshot.zt25
-    # - snapshot.zt3
-    - snapshot.zt49
+    - zt49
   drop_features:
-    - snapshot.zxm
-    - snapshot.ztoil
-    - snapshot.zpoil
-    - snapshot.zpcn25
-    - snapshot.zt25
-    - snapshot.zt3
-    - snapshot.zt49
+    - zxm
+    - ztoil
+    - zpoil
+    - zpcn25
+    - zt25
+    - zt3
+    - zt49
   context_features:
-    - snapshot.tat_eng
-    - snapshot.zps1a
-    - snapshot.zpcn12
-    - flights_enriched.departure_metar_temp_f
-    - flights_enriched.departure_metar_pressure
-    - flights_enriched.departure_metar_rel_humidity
-    - flights_enriched.departure_metar_wind_speed
-    - flights_enriched.departure_metar_wind_dir
-    - flights_enriched.arrival_metar_temp_f
-    - flights_enriched.arrival_metar_pressure
-    - flights_enriched.arrival_metar_rel_humidity
-    - flights_enriched.arrival_metar_wind_speed
-    - flights_enriched.arrival_metar_wind_dir
-    - flights_enriched.ammonia
-    - flights_enriched.ammonium
-    - flights_enriched.black_carbon
-    - flights_enriched.mass_fraction_cloud_ice_water
-    - flights_enriched.relative_humidity
+    - tat_eng
+    - zps1a
+    - zpcn12
+    - departure_metar_temp_f
+    - departure_metar_pressure
+    - departure_metar_rel_humidity
+    - departure_metar_wind_speed
+    - departure_metar_wind_dir
+    - arrival_metar_temp_f
+    - arrival_metar_pressure
+    - arrival_metar_rel_humidity
+    - arrival_metar_wind_speed
+    - arrival_metar_wind_dir
+    - ammonia
+    - ammonium
+    - black_carbon
+    - mass_fraction_cloud_ice_water
+    - relative_humidity
 
 preprocessing:
   features: 
-    - snapshot.flght_msg_strt_dttm
-    - snapshot.src_tl_num
+    - flght_msg_strt_dttm
+    - src_tl_num
   type_col_all_feature: float32
   min_length: 300
   max_length: 15000
   split_by_contiguous_tail: True
-  tail_column: snapshot.src_tl_num
-  sort_by: snapshot.flght_msg_strt_dttm
+  tail_column: src_tl_num
+  sort_by: flght_msg_strt_dttm
 
 
 normalization:

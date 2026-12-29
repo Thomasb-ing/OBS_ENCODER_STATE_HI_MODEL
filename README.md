@@ -59,7 +59,7 @@ NB: remplacer Script par bin si vous etes sur linux (Script est pour les windows
 3. **Install PyTorch with CUDA support:**
 
 ```bash
-pip install torch==2.5.1+cu118 -f "https://artifactory.sofa.snm.snecma/artifactory/pytorch/whl/torch_stable.html"
+pip install torch==2.5.1+cu118
 ```
 
 4. **Install dev mode**
@@ -68,7 +68,7 @@ pip install torch==2.5.1+cu118 -f "https://artifactory.sofa.snm.snecma/artifacto
 pip install -e . "[dev]"
 ```
 
-Pour le dev mode, si des modifications sont jugés utiles, vous pouvez tester le code via l'outil pytest
+Commande pour tester les modifications :
 
 ```bash
 pytest tests -v
@@ -88,7 +88,7 @@ source .venv/Script/activate
 2. **Install PyTorch with CUDA support:**
 
 ```bash
-pip install torch==2.5.1+cu118 -f "https://artifactory.sofa.snm.snecma/artifactory/pytorch/whl/torch_stable.html"
+pip install torch==2.5.1+cu118 -f
 ```
 
 

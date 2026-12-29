@@ -8,7 +8,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # dossier ous e trouve les datas
 
-DATA_ROOT="$(cd $PROJECT_ROOT/../DATA && pwd)" # le nom du fichier est dico_data2016-2025_07_29_fullcol.pkl
+DATA_ROOT="$(cd $PROJECT_ROOT/../DATA && pwd)" # le nom du fichier est 
 
 
 echo "Creating necessary directories..."
@@ -28,4 +28,4 @@ source .venv/bin/activate
 
 python "$PROJECT_ROOT/src/hi_extrapolation_model/cli/train.py" \
   --data_dir "$DATA_ROOT" \
-  --parent_exp_file "$SCRIPT_DIR"
+  --parent_exp_dir "$SCRIPT_DIR"
