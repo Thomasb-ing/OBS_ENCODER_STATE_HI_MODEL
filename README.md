@@ -44,7 +44,7 @@ OBS_ENCODER_STATE_HI_MODEL/
 1. **Clone repo**
 
 ```bash
-git clone ssh://git@gitlab.sofa.snm.snecma:s623977/obs_encoder_state_hi_model.git
+git clone git@github.com:Thomasb-ing/OBS_ENCODER_STATE_HI_MODEL.git
 cd obs_encoder_state_hi_model
 ```
 
@@ -95,7 +95,7 @@ pip install torch==2.5.1+cu118 -f
 3. **Install package via pip+gitlab***
 Si vous avez besoin de projet mais en tant que package python a utiliser sans faire de modifications
 ```bash
-pip install OBS_ENCODER_STATE_HI_model @ git+ssh://git@gitlab.sofa.snm.snecma:s623977/obs_encoder_state_hi_model.git
+pip install OBS_ENCODER_STATE_HI_model @ git@github.com:Thomasb-ing/OBS_ENCODER_STATE_HI_MODEL.git
 ```
 
 
